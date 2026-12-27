@@ -20,7 +20,6 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-
 # ---------------------------------------------------------------------------
 # Key resolution (single source of truth)
 # ---------------------------------------------------------------------------
@@ -50,11 +49,7 @@ DEFAULT_BASE_URLS: Dict[str, str] = {
 
 def ollama_reachable(base: str = "") -> bool:
     """Short probe. Never required. Fail closed."""
-    root = (
-        base
-        or os.environ.get("FCC_OLLAMA_URL")
-        or "http://127.0.0.1:11434"
-    ).rstrip("/")
+    root = (base or os.environ.get("FCC_OLLAMA_URL") or "http://127.0.0.1:11434").rstrip("/")
     if root.endswith("/v1"):
         root = root[:-3]
     try:
@@ -330,9 +325,7 @@ class LLMBridge:
             return ChatResult(text=text, usage=usage, sampling=samp.to_dict(), request_meta=meta)
 
         if cfg.provider == "gemini":
-            url = (
-                f"{cfg.base_url.rstrip('/')}/models/{cfg.model}:generateContent"
-            )
+            url = f"{cfg.base_url.rstrip('/')}/models/{cfg.model}:generateContent"
             body = {
                 "contents": [{"parts": [{"text": f"SYSTEM:\n{system}\n\nUSER:\n{user}"}]}],
                 "generationConfig": {
@@ -469,9 +462,7 @@ def _gemini_usage(parsed: Any) -> ProviderUsage:
     if not isinstance(meta, Mapping):
         return ProviderUsage(source="estimate")
     prompt = int(meta.get("promptTokenCount") or meta.get("prompt_token_count") or 0)
-    completion = int(
-        meta.get("candidatesTokenCount") or meta.get("candidates_token_count") or 0
-    )
+    completion = int(meta.get("candidatesTokenCount") or meta.get("candidates_token_count") or 0)
     total = int(
         meta.get("totalTokenCount") or meta.get("total_token_count") or (prompt + completion)
     )

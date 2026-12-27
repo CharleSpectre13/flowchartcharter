@@ -294,9 +294,7 @@ class ActionUnit(ABC):
 
         # 3) Live HTTP (subclass)
         try:
-            status, summary, external_ref, extra_ent = self._http_execute(
-                validated, config=config
-            )
+            status, summary, external_ref, extra_ent = self._http_execute(validated, config=config)
             ok = 200 <= int(status) < 300
             result = ActionResult(
                 action_id=action_id,
@@ -333,9 +331,7 @@ class ActionUnit(ABC):
         issues: List[str] = []
         if not result.ok:
             issues.append("http_or_provider_fail")
-        if secrets_leaked(result.response_summary) or secrets_leaked(
-            result.error or ""
-        ):
+        if secrets_leaked(result.response_summary) or secrets_leaked(result.error or ""):
             # Defense in depth — wipe and penalize
             result.response_summary = "***REDACTED_LEAK_BLOCKED***"
             result.error = "telemetry_secret_leak_blocked"
@@ -374,9 +370,7 @@ class ActionUnit(ABC):
                 "entanglement_delta": result.entanglement_delta,
                 "action": result.to_telemetry(),
             }
-        if result.blocked and (
-            "circuit_breaker" in err or "not_allowlisted" in err
-        ):
+        if result.blocked and ("circuit_breaker" in err or "not_allowlisted" in err):
             return {
                 "status": "BLOCKED_SANDBOX",
                 "errors": [err],
@@ -423,9 +417,7 @@ class ActionUnit(ABC):
         """Last execution blocked by schema gate (reference attribute)."""
         return bool(self.last_result and self.last_result.blocked)
 
-    def _validate_payload(
-        self, raw: Any
-    ) -> tuple[Optional[BaseModel], List[str]]:
+    def _validate_payload(self, raw: Any) -> tuple[Optional[BaseModel], List[str]]:
         try:
             if isinstance(raw, BaseModel):
                 data = raw.model_dump()
@@ -520,9 +512,7 @@ class ActionUnit(ABC):
             "executions": self.executions,
             "blocked_count": self.blocked_count,
             "dry_run": self.dry_run,
-            "last_action_id": (
-                self.last_result.action_id if self.last_result else None
-            ),
+            "last_action_id": (self.last_result.action_id if self.last_result else None),
         }
 
 
@@ -580,10 +570,7 @@ class ActionUnit_SlackWebhook(ActionUnit):
         config: Mapping[str, Any],
     ) -> tuple[int, str, Optional[str], int]:
         assert isinstance(payload, SlackWebhookPayload)
-        url = (
-            str(config.get("webhook_url") or "")
-            or os.environ.get(self.webhook_url_env, "")
-        )
+        url = str(config.get("webhook_url") or "") or os.environ.get(self.webhook_url_env, "")
         if not url:
             # Treat missing URL as dry-run style soft fail without secrets
             return 0, "missing_webhook_url", None, 1
@@ -659,6 +646,7 @@ class ActionUnit_GitHubPR(ActionUnit):
 # ---------------------------------------------------------------------------
 # Registry + factory (CharterHub / compiler)
 # ---------------------------------------------------------------------------
+
 
 class WorldMouthPayload(BaseModel):
     prompt: str = Field(..., min_length=1, max_length=4000)

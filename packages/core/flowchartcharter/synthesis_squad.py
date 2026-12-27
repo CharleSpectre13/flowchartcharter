@@ -161,9 +161,7 @@ class LazyGlobalSynthesisSquad:
         pack = self.kg.global_search(theme)
         communities = pack.get("communities") or []
         if not communities:
-            communities = list(
-                self.kg.data.get("community_reports", {}).values()
-            )
+            communities = list(self.kg.data.get("community_reports", {}).values())
 
         results: List[CommunityMapResult] = []
         spent = 0
@@ -205,8 +203,7 @@ class LazyGlobalSynthesisSquad:
         lines = [f"Global synthesis for theme: {theme}", ""]
         for m in ordered:
             lines.append(
-                f"• [{m.importance:.2f}] {m.title} "
-                f"({m.entity_count} entities, {m.tokens} tok)"
+                f"• [{m.importance:.2f}] {m.title} " f"({m.entity_count} entities, {m.tokens} tok)"
             )
             lines.append(f"  {m.executive_summary[:240]}")
         lines.append("")
@@ -218,6 +215,7 @@ class LazyGlobalSynthesisSquad:
             return deterministic, "kg_deterministic"
         try:
             from .production import LLMExecutionRequest
+
             resp = client.execute(
                 LLMExecutionRequest(
                     workload=(
@@ -304,8 +302,6 @@ class LazyGlobalSynthesisSquad:
             "reports_committed": self.reports_committed,
             "active_members": sum(1 for m in self.members if m.active),
             "cfo_ceiling": self.cfo_ceiling,
-            "last_report_id": (
-                self.last_report.report_id if self.last_report else None
-            ),
+            "last_report_id": (self.last_report.report_id if self.last_report else None),
             "muscle": self.muscle.stats() if self.muscle else {},
         }

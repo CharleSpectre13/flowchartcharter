@@ -30,12 +30,12 @@ from .survival import (
 
 if TYPE_CHECKING:
     from .analytics import RosterRecommendationDossier
-    from .headhunter import HeadhunterDecision, HeadhunterProtocol
+    from .headhunter import HeadhunterProtocol
     from .hybrid_router import HybridBossRouter, RouteDecision
     from .knowledge_graph import KnowledgeGraph
     from .multi_hop_reasoner import MultiHopReasoner, MultiHopResultSchema
     from .muscle_memory import MuscleMemoryVectorDB
-    from .swarm_manager import SwarmManager, SwarmReportSchema
+    from .swarm_manager import SwarmManager
     from .synthesis_squad import GlobalSynthesisReport, LazyGlobalSynthesisSquad
 
 
@@ -423,6 +423,7 @@ class BossAgent(Agent):
         if decision.lane.value == "simple":
             # Honest retrieval Port: muscle-memory first; never claim GraphRAG
             from .retrieval_port import RetrievalPort
+
             port = RetrievalPort(muscle=self._muscle)
             retrieved = port.retrieve(
                 workload, mode="simple", token_budget=decision.estimated_token_budget
@@ -486,14 +487,17 @@ class BossAgent(Agent):
                 )
             envelope["result"] = mhr.model_dump()
             from .retrieval_port import RetrievalPort
-            envelope["retrieval"] = RetrievalPort(
-                muscle=self._muscle, kg=getattr(self._multi_hop, "kg", None)
-            ).retrieve(
-                workload,
-                mode="drift",
-                token_budget=decision.estimated_token_budget,
-                seed_entity=seed_entity,
-            ).to_dict()
+
+            envelope["retrieval"] = (
+                RetrievalPort(muscle=self._muscle, kg=getattr(self._multi_hop, "kg", None))
+                .retrieve(
+                    workload,
+                    mode="drift",
+                    token_budget=decision.estimated_token_budget,
+                    seed_entity=seed_entity,
+                )
+                .to_dict()
+            )
             issues = []
             if mhr.entanglement_errors:
                 issues.append(f"entanglement_errors={mhr.entanglement_errors}")
@@ -528,11 +532,12 @@ class BossAgent(Agent):
             self.playbook.append(f"Committed global report {report.report_id}")
         envelope["result"] = report.model_dump()
         from .retrieval_port import RetrievalPort
-        envelope["retrieval"] = RetrievalPort(
-            muscle=self._muscle, kg=self._kg
-        ).retrieve(
-            workload, mode="global", token_budget=decision.estimated_token_budget
-        ).to_dict()
+
+        envelope["retrieval"] = (
+            RetrievalPort(muscle=self._muscle, kg=self._kg)
+            .retrieve(workload, mode="global", token_budget=decision.estimated_token_budget)
+            .to_dict()
+        )
         issues = []
         if not report.under_budget:
             issues.append("cfo_ceiling_breach")
@@ -569,9 +574,7 @@ class BossAgent(Agent):
             blocking_issues=tuple(issues),
         )
         payload = audit.to_dict()
-        self.playbook.append(
-            f"RhythmAudit {marker} passed={passed} Q={quality:.3f}"
-        )
+        self.playbook.append(f"RhythmAudit {marker} passed={passed} Q={quality:.3f}")
         return payload
 
     def hybrid_stats(self) -> Dict[str, Any]:
@@ -652,9 +655,7 @@ class BossAgent(Agent):
             max_workers=max_workers,
             cfo_ceiling=ceiling,
         )
-        self.playbook.append(
-            f"SwarmAsync {report.swarm_id} ok={report.succeeded}/{report.total}"
-        )
+        self.playbook.append(f"SwarmAsync {report.swarm_id} ok={report.succeeded}/{report.total}")
         return report.model_dump()
 
     def requisition_new_talent(
@@ -682,8 +683,7 @@ class BossAgent(Agent):
         blob = decision.model_dump()
         self.headhunter_log.append(blob)
         self.playbook.append(
-            f"Headhunter {decision.decision_id}: {decision.reason} "
-            f"for {fired.name}"
+            f"Headhunter {decision.decision_id}: {decision.reason} " f"for {fired.name}"
         )
         return blob
 
@@ -713,9 +713,7 @@ class BossAgent(Agent):
             force=force,
         )
         self.headhunter_log.append(decision.model_dump())
-        self.playbook.append(
-            f"Headhunter post-fire {fired.name}: {decision.reason}"
-        )
+        self.playbook.append(f"Headhunter post-fire {fired.name}: {decision.reason}")
 
     def v18_stats(self) -> Dict[str, Any]:
         self._ensure_v18_stack()

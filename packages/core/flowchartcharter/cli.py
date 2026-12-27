@@ -3,6 +3,7 @@
 - fcc-audit  → audit_main (live probes)
 - fcc        → flowchartcharter.fcc_cli:run
 """
+
 from __future__ import annotations
 
 import os

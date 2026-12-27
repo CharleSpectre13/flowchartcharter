@@ -1,0 +1,91 @@
+# Enterprise Playbook Library — SecOps Auto Patch v2
+# Hands of the Corporation: swarm scan + dry-run GitHub PR + Slack notify
+playbook_name: "SecOps Auto Patch v2"
+version: "2.0.0"
+global_cfo_ceiling: 8000
+
+roster_requisition:
+  - role: "Threat_Scanner"
+    capabilities: ["security_audit", "cve_lookup", "sast", "swarm"]
+  - role: "Patch_Engineer"
+    capabilities: ["python_ast", "dependency_patch", "diff_generation"]
+  - role: "Release_Operator"
+    capabilities: ["github_pr", "slack_ops", "change_management"]
+  - role: "Compliance_Validator"
+    capabilities: ["policy_check", "json_parsing", "report_generation"]
+
+flow_units:
+  - id: "U1_Inventory_Surface"
+    description: "Enumerate attack surface — packages, endpoints, secrets patterns."
+    assigned_role: "Threat_Scanner"
+    expected_tokens: 900
+    expected_latency_ms: 400.0
+    schema:
+      assets_found: "list[string]"
+      package_manifest: "string"
+      secrets_hits: "int"
+      risk_score: "float"
+
+  - id: "U2_Swarm_Scan"
+    description: "Parallel swarm scan of inventory items under CFO ceiling."
+    assigned_role: "Threat_Scanner"
+    unit_kind: "swarm"
+    swarm: true
+    expected_tokens: 2000
+    expected_latency_ms: 800.0
+    schema:
+      files: "list[string]"
+      findings: "list[string]"
+      scanned: "int"
+      failed: "int"
+
+  - id: "U3_Generate_Patches"
+    description: "Produce minimal secure patches / dependency bumps for critical findings."
+    assigned_role: "Patch_Engineer"
+    expected_tokens: 2000
+    expected_latency_ms: 900.0
+    schema:
+      patch_diff: "string"
+      files_touched: "list[string]"
+      residual_risk: "float"
+      breaking_change: "bool"
+
+  - id: "U4_Open_GitHub_PR"
+    description: "ActionUnit_GitHubPR — open a dry-run PR with the validated patch."
+    assigned_role: "Release_Operator"
+    action: "ActionUnit_GitHubPR"
+    expected_tokens: 400
+    expected_latency_ms: 200.0
+    schema:
+      owner: "string"
+      repo: "string"
+      title: "string"
+      body: "string"
+      head: "string"
+      base: "string"
+      diff: "string"
+      draft: "bool"
+    action_config:
+      owner: "acme-corp"
+      repo: "secops-service"
+      title: "secops: auto patch"
+      body: "FlowChartCharter dry-run patch"
+      head: "fcc/secops-auto-patch"
+      base: "main"
+      dry_run: true
+
+  - id: "U5_Slack_Notify"
+    description: "ActionUnit_SlackWebhook — notify channel of the dry-run outcome."
+    assigned_role: "Release_Operator"
+    action: "ActionUnit_SlackWebhook"
+    expected_tokens: 120
+    expected_latency_ms: 80.0
+    schema:
+      text: "string"
+      channel: "string"
+      username: "string"
+    action_config:
+      text: "SecOps auto-patch dry-run complete."
+      channel: "#secops"
+      username: "FCC-Coach"
+      dry_run: true

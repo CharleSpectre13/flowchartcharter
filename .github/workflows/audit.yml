@@ -53,26 +53,17 @@ jobs:
         run: |
           python -m compileall -q packages/core/flowchartcharter
 
-      - name: Example suite (pytest-compatible scripts)
+      - name: Skill-to-code contract
+        run: |
+          python scripts/check_skill_code_contract.py
+
+      - name: Example suite (full pytest)
         env:
           PYTHONPATH: packages/core
           FCC_LIVE_WIRE: "1"
           FCC_LLM_PROVIDER: mock
         run: |
-          set -e
-          for t in \
-            examples/test_playbook_compiler.py \
-            examples/test_api_server.py \
-            examples/test_production_integration.py \
-            examples/test_phase2_sandbox.py \
-            examples/test_analytics_protocol.py \
-            examples/test_living_playbook.py
-          do
-            if [ -f "$t" ]; then
-              echo "==> $t"
-              python "$t"
-            fi
-          done
+          python -m pytest -q examples
 
       - name: Continuous audit_loop script
         env:

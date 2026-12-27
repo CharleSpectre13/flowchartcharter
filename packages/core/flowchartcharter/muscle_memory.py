@@ -121,6 +121,9 @@ class MuscleMemoryVectorDB:
 
     def commit_memory(self, record: ExecutionMemoryRecord) -> None:
         """Commit a successful job trajectory (live run or Monday Sync)."""
+        tags = {str(t).lower() for t in (record.tags or ())}
+        if "simulated" in tags:
+            return  # mock / simulated runs never enter Muscle-Memory
         if record.quality < 0.90 and record.entanglement_score < 0.85:
             return  # only store trustworthy trajectories
         self.storage.append(record)

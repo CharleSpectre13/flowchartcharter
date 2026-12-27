@@ -60,7 +60,7 @@ Graph elements (GraphRAG Local/Global/DRIFT) are **callable sub-flow tools** whe
 ```
 F = α·Quality + β·Rhythm − γ·Cost + δ·Synergy
 ```
-Default weights: α=0.4, β=0.3, γ=0.001, δ=0.2. Promote if F ≥ 1.2× benchmark; fire if F < 0.7× benchmark.
+Default weights: α=0.4, β=0.3, γ=0.15, δ=0.2. γ applies to token *bloat* (`max(0, actual − expected) / 300`), not absolute spend. Promote if F ≥ 1.2× benchmark; fire if F < 0.7× benchmark.
 
 ## Integration Rules
 - SDD six-element SPEC + constitution before non-trivial code

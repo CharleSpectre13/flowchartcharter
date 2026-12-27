@@ -357,10 +357,10 @@ async def lifespan(app: FastAPI):
     boot_security = ensure_admin_key_on_boot()
     app.state.admin_security = boot_security
     if boot_security.get("generated"):
-        # Ephemeral key printed once for operator (not in response bodies)
         print(
-            "[FCC SECURITY] Generated ephemeral FCC_ADMIN_KEY="
-            f"{boot_security.get('key')} — set FCC_ADMIN_KEY in production"
+            "[FCC SECURITY] Generated ephemeral admin key written to "
+            f"{boot_security.get('key_file')} (mode 0600). "
+            "Set FCC_ADMIN_KEY in production. The secret is not logged."
         )
     _STATE = EngineState()
     if _STATE.restore_report.get("restored"):
@@ -391,10 +391,17 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    cors_raw = os.environ.get(
+        "FCC_CORS_ORIGINS",
+        "http://127.0.0.1:8090,http://localhost:8090,"
+        "http://127.0.0.1:3000,http://localhost:3000",
+    )
+    cors_origins = [item.strip() for item in cors_raw.split(",") if item.strip()]
+    allow_credentials = cors_origins != ["*"]
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=os.environ.get("FCC_CORS_ORIGINS", "*").split(","),
-        allow_credentials=True,
+        allow_origins=cors_origins,
+        allow_credentials=allow_credentials,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -702,11 +709,7 @@ def create_app() -> FastAPI:
                     break
         if agent is None:
             agent = next(
-                (
-                    a
-                    for a in st.system.roster
-                    if not isinstance(a, BossAgent)
-                ),
+                (a for a in st.system.roster if not isinstance(a, BossAgent)),
                 None,
             )
         harness = getattr(st.system, "harness", None)
@@ -735,9 +738,7 @@ def create_app() -> FastAPI:
                 "agent": getattr(agent, "name", None),
                 "entanglement_errors": getattr(agent, "entanglement_errors", 0),
             }
-        result = await asyncio.to_thread(
-            unit.execute, body.payload, agent=agent, config=cfg
-        )
+        result = await asyncio.to_thread(unit.execute, body.payload, agent=agent, config=cfg)
         audit = security_audit_action_result(result)
         return {
             "version": ENGINE_VERSION,

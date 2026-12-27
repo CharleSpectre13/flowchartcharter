@@ -12,7 +12,6 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-
 _META = {"hash", "previousReceiptHash", "sig", "pub", "sig_alg", "kind"}
 
 
@@ -35,16 +34,12 @@ def issue_receipt(
         "schema": "fcc.stranger_receipt.v1",
         "ts": time.time(),
         "halt": (
-            getattr(getattr(harness, "kill", None), "state", None).value
-            if harness
-            else "unknown"
+            getattr(getattr(harness, "kill", None), "state", None).value if harness else "unknown"
         ),
         "text_units": len(units),
         "full_rebuild": bool((getattr(kg, "data", {}) or {}).get("full_rebuild")),
         "claimed_graphrag": False,
-        "isolation_score": (
-            sandbox.isolation_score() if sandbox is not None else 0.0
-        ),
+        "isolation_score": (sandbox.isolation_score() if sandbox is not None else 0.0),
         "policy_not_kernel": True,
         "reduce_mode": "extractive",
     }

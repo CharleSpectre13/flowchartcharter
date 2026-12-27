@@ -38,7 +38,7 @@ from .knowledge_graph import KnowledgeGraph, build_ontology
 from .live_model import LiveModel
 from .house import first_day, remember, ask_world, shelves, verify_receipt_path
 from .starter_house import STARTER_CHARTER, STARTER_DOCS
-from .llm_bridge import detect_live_provider, LLMBridge, LLMBridgeConfig
+from .llm_bridge import detect_live_provider
 from .stranger_receipt import issue_receipt, verify_receipt, verify_chain
 from .charter_memory import (
     TextUnit,
@@ -132,7 +132,14 @@ from .living_playbook import (
     objective_signature_from_payload,
     capability_map_from_path,
 )
-from .llm_bridge import LLMBridge, LLMNodeOutput, LLMBridgeConfig, SamplingParams, ProviderUsage, resolve_provider_key
+from .llm_bridge import (  # noqa: F401
+    LLMBridge,
+    LLMNodeOutput,
+    LLMBridgeConfig,
+    SamplingParams,
+    ProviderUsage,
+    resolve_provider_key,
+)
 from .simulation_sandbox import (
     SimulationSandbox,
     ScenarioSandbox,
@@ -469,4 +476,14 @@ __all__ = [
 
 
 _REEXPORT_FITNESS = (DEFAULT_ALPHA, DEFAULT_BETA, DEFAULT_GAMMA, DEFAULT_DELTA)
+_REEXPORT_PUBLIC = (
+    STARTER_DOCS,
+    ProposedGraph,
+    VerifyVerdict,
+    MergeReceipt,
+    StatePersister,
+    get_persister,
+    require_admin_key,
+    ensure_admin_key_on_boot,
+)
 __version__ = "3.4.1"

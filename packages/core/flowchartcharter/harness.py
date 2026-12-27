@@ -21,7 +21,7 @@ from .action_units import (
     create_action_unit,
 )
 from .durable_notebook import DurableNotebook, NotebookRecord
-from .execution_sandbox import ExecutionSandbox, SandboxPolicy
+from .execution_sandbox import ExecutionSandbox
 from .retrieval_port import RetrievalPort, RetrievalResult
 
 
@@ -106,16 +106,10 @@ class ToolPort:
         *,
         config: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        refuse = self.sandbox.allow(
-            action_type, halted=not self.kill.armed
-        )
+        refuse = self.sandbox.allow(action_type, halted=not self.kill.armed)
         if refuse:
             self.sandbox.note_result(blocked=True)
-            status = (
-                "HALTED"
-                if refuse == "kill_switch_halted"
-                else "BLOCKED_SANDBOX"
-            )
+            status = "HALTED" if refuse == "kill_switch_halted" else "BLOCKED_SANDBOX"
             return {
                 "status": status,
                 "errors": [refuse],
@@ -177,9 +171,7 @@ class HarnessKernel:
         unit_id: str = "",
         config: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        result = self.tools.execute(
-            action_type, agent, payload, config=config
-        )
+        result = self.tools.execute(action_type, agent, payload, config=config)
         rhythm = _rhythm_from_action(result, unit_id or action_type)
         self.audits.append(rhythm)
         rec = self.notebook.commit(
@@ -199,9 +191,7 @@ class HarnessKernel:
         if len(self.audits) < required:
             return False
         chunk = self.audits[-required:]
-        return all(
-            bool(a.get("passed")) and bool(a.get("earned")) for a in chunk
-        )
+        return all(bool(a.get("passed")) and bool(a.get("earned")) for a in chunk)
 
     def claim_done(self, model_says_done: bool, *, required: int = 1) -> Dict[str, Any]:
         done = self.is_done(required=required)

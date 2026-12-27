@@ -9,9 +9,8 @@ from __future__ import annotations
 import os
 import threading
 import time
-import uuid
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional
 
 
 @dataclass
@@ -56,11 +55,7 @@ class TenantNamespacedEngine:
             rows = list(self.muscle_memory_db)
         if job_type:
             jt = job_type.lower()
-            rows = [
-                r
-                for r in rows
-                if jt in str(r.get("job_type", "")).lower()
-            ]
+            rows = [r for r in rows if jt in str(r.get("job_type", "")).lower()]
         return rows[-limit:]
 
     def stats(self) -> Dict[str, Any]:

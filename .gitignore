@@ -7,7 +7,13 @@ venv/
 .DS_Store
 node_modules/
 dist/
+build/
 .turbo/
 *.egg-info/
 .pytest_cache/
 data/
+artifacts/
+fcc_admin_key
+house.ed25519
+house.pub
+*.ed25519

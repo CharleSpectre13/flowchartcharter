@@ -274,6 +274,7 @@ def cmd_run(
     table.add_row("mode", mode)
     table.add_row("playbook", str(meta.get("playbook_name") or playbook.name))
     table.add_row("quality", f"{q:.3f}")
+    table.add_row("simulated", "YES" if result.get("simulated") else "no")
     table.add_row("trust", "[green]YES[/]" if trust else "[red]no[/]")
     table.add_row(
         "units",
@@ -613,14 +614,17 @@ def cmd_first_day() -> None:
     from flowchartcharter.system import FlowChartCharterSystem
 
     out = FlowChartCharterSystem(seed=15).first_day()
-    console.print_json(data={
-        "ok": out.get("ok"),
-        "charter": out.get("charter"),
-        "quality": out.get("quality"),
-        "shelves": out.get("shelves"),
-        "receipt_hash": (out.get("receipt") or {}).get("hash"),
-        "claimed_graphrag": False,
-    })
+    console.print_json(
+        data={
+            "ok": out.get("ok"),
+            "charter": out.get("charter"),
+            "quality": out.get("quality"),
+            "simulated": bool(out.get("simulated")),
+            "shelves": out.get("shelves"),
+            "receipt_hash": (out.get("receipt") or {}).get("hash"),
+            "claimed_graphrag": False,
+        }
+    )
 
 
 @app.command("remember")
@@ -644,11 +648,18 @@ def cmd_ask(prompt: str = typer.Argument(..., help="Ask the world mouth")) -> No
 
 
 @app.command("verify-receipt")
-def cmd_verify(path: str = typer.Argument(..., help="JSON or JSONL receipt")) -> None:
-    """Offline stranger check. No vendor."""
+def cmd_verify(
+    path: str = typer.Argument(..., help="JSON or JSONL receipt"),
+    key: Optional[str] = typer.Option(
+        None,
+        "--key",
+        help="Pinned Ed25519 public key file (house.pub). Required for signed receipts.",
+    ),
+) -> None:
+    """Offline stranger check. No vendor. Signed receipts need a pinned key."""
     from flowchartcharter.house import verify_receipt_path
 
-    out = verify_receipt_path(path)
+    out = verify_receipt_path(path, trusted_key=key)
     console.print_json(data=out)
     raise typer.Exit(0 if out.get("ok") else 1)
 

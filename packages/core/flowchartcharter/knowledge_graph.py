@@ -471,9 +471,7 @@ class KnowledgeGraph:
 
     def _reindex(self) -> None:
         """Rebuild adjacency only. Not a corpus rebuild."""
-        self._by_id = {
-            e["id"]: e for e in self.data.get("entities") or [] if isinstance(e, dict)
-        }
+        self._by_id = {e["id"]: e for e in self.data.get("entities") or [] if isinstance(e, dict)}
         self._out = {}
         self._in = {}
         for r in self.data.get("relations") or []:
@@ -519,9 +517,7 @@ class KnowledgeGraph:
         from .charter_memory import MergeReceipt
 
         before = self.entity_count()
-        by_id = {
-            e["id"]: e for e in self.data["entities"] if isinstance(e, dict)
-        }
+        by_id = {e["id"]: e for e in self.data["entities"] if isinstance(e, dict)}
         added = 0
         updated = 0
         for raw in entities:
@@ -538,9 +534,7 @@ class KnowledgeGraph:
                 updated += 1
                 old = by_id[eid]
                 srcs = list(
-                    dict.fromkeys(
-                        list(old.get("sources") or []) + list(raw.get("sources") or [])
-                    )
+                    dict.fromkeys(list(old.get("sources") or []) + list(raw.get("sources") or []))
                 )
                 old["sources"] = srcs
                 desc = str(raw.get("description") or "")
@@ -614,9 +608,7 @@ class KnowledgeGraph:
         for cid, members in by.items():
             titles = [
                 str(m.get("title") or m.get("id"))
-                for m in sorted(
-                    members, key=lambda x: -float(x.get("importance") or 0)
-                )
+                for m in sorted(members, key=lambda x: -float(x.get("importance") or 0))
             ]
             reports[cid] = {
                 "id": cid,
@@ -624,9 +616,7 @@ class KnowledgeGraph:
                 "executive_summary": f"{labels.get(cid, cid)}: {', '.join(titles[:5])}",
                 "entity_count": len(members),
                 "top_entities": titles[:8],
-                "importance": max(
-                    float(m.get("importance") or 0) for m in members
-                ),
+                "importance": max(float(m.get("importance") or 0) for m in members),
             }
         self.data["community_reports"] = reports
 
@@ -877,9 +867,7 @@ class KnowledgeGraph:
                             "id": str(unit.get("unit_id") or ""),
                             "title": bag_id,
                             "description": sent[:400],
-                            "source": str(
-                                unit.get("unit_id") or unit.get("source_id") or ""
-                            ),
+                            "source": str(unit.get("unit_id") or unit.get("source_id") or ""),
                             "score": score,
                             "community": bag_id,
                         }
@@ -929,9 +917,7 @@ class KnowledgeGraph:
     def export_delta(self) -> Dict[str, Any]:
         """Persistable slice. Not a full GraphRAG rebuild."""
         sourced = [
-            e
-            for e in (self.data.get("entities") or [])
-            if isinstance(e, dict) and e.get("sources")
+            e for e in (self.data.get("entities") or []) if isinstance(e, dict) and e.get("sources")
         ]
         return {
             "text_units": list(self.data.get("text_units") or []),
@@ -941,10 +927,7 @@ class KnowledgeGraph:
                 r
                 for r in (self.data.get("relations") or [])
                 if isinstance(r, dict)
-                and (
-                    r.get("description")
-                    and r.get("description") != "co-occurrence"
-                )
+                and (r.get("description") and r.get("description") != "co-occurrence")
             ],
             "full_rebuild": False,
         }

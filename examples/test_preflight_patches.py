@@ -22,32 +22,27 @@ def test_state_persistence_survives_restart() -> None:
         os.environ["FCC_ADMIN_OPEN"] = "1"
         os.environ.pop("FCC_ADMIN_KEY", None)
 
-        # reimport fresh modules with env
-        for mod in list(sys.modules):
-            if mod.startswith("flowchartcharter"):
-                del sys.modules[mod]
-
         from flowchartcharter.system import FlowChartCharterSystem
-        from flowchartcharter.state_persister import StatePersister
+        from flowchartcharter.state_persister import StatePersister, get_persister
 
         s1 = FlowChartCharterSystem(seed=9)
+        s1.persister = get_persister(state_path)
         s1.execute_charter("Legacy Code Refactor")
         s1.advance_analytics_day()
         s1.execute_charter("Clean messy customer CSV export")
         s1.advance_analytics_day()
         path = s1.persist_state()
         assert Path(path).is_file()
+        saved = Path(path).read_text(encoding="utf-8")
+        assert "REDACTED_BY_FCC_VAULT" not in saved or '"token_spend"' in saved
         days_before = s1.analytics.days_ready()
         spend_before = s1.token_spend
-        risks = {
-            a.name: a.termination_risk_index
-            for a in s1.roster
-            if a.__class__.__name__ != "BossAgent"
-        }
         assert days_before >= 1
+        assert spend_before >= 0
 
-        # Simulate container restart
+        # Simulate container restart without reloading modules.
         s2 = FlowChartCharterSystem(seed=99)  # different seed
+        s2.persister = StatePersister(state_path)
         report = s2.restore_state()
         assert report.get("restored") is True
         assert s2.analytics.days_ready() == days_before
@@ -69,9 +64,6 @@ def test_admin_key_locks_system_routes() -> None:
         os.environ["FCC_ADMIN_KEY"] = "test-secret-key-001"
         os.environ["FCC_ADMIN_OPEN"] = "0"
         os.environ["FCC_LLM_PROVIDER"] = "mock"
-        for mod in list(sys.modules):
-            if mod.startswith("flowchartcharter"):
-                del sys.modules[mod]
 
         from flowchartcharter.api_server import create_app
 
@@ -88,16 +80,12 @@ def test_admin_key_locks_system_routes() -> None:
             r = client.post("/system/trigger-monday-sync")
             assert r.status_code == 401, r.text
 
-            r = client.post(
-                "/system/advance-analytics?run_eow_if_ready=false"
-            )
+            r = client.post("/system/advance-analytics?run_eow_if_ready=false")
             assert r.status_code == 401
 
             # with key
             headers = {"X-API-Key": "test-secret-key-001"}
-            r = client.post(
-                "/system/trigger-monday-sync", headers=headers
-            )
+            r = client.post("/system/trigger-monday-sync", headers=headers)
             assert r.status_code == 200, r.text
 
             r = client.post(
@@ -122,22 +110,17 @@ def test_api_restores_on_lifespan() -> None:
         os.environ["FCC_ADMIN_KEY"] = "boot-key"
         os.environ["FCC_ADMIN_OPEN"] = "0"
         os.environ["FCC_LLM_PROVIDER"] = "mock"
-        for mod in list(sys.modules):
-            if mod.startswith("flowchartcharter"):
-                del sys.modules[mod]
 
         from flowchartcharter.system import FlowChartCharterSystem
+        from flowchartcharter.state_persister import get_persister
 
         s = FlowChartCharterSystem(seed=3)
+        s.persister = get_persister(state_path)
         for i in range(3):
             s.execute_charter(f"Job {i}")
             s.advance_analytics_day()
         s.persist_state()
         days = s.analytics.days_ready()
-
-        for mod in list(sys.modules):
-            if mod.startswith("flowchartcharter"):
-                del sys.modules[mod]
 
         from flowchartcharter.api_server import create_app
 

@@ -2,11 +2,14 @@
 """API Nervous System tests (FastAPI TestClient + lifespan)."""
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packages" / "core"))
+ADMIN_KEY = "test-admin-key"
+ADMIN_HEADERS = {"X-API-Key": ADMIN_KEY}
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -16,6 +19,11 @@ from flowchartcharter.llm_bridge import (  # noqa: E402
     LLMNodeOutput,
     LLMBridgeConfig,
 )
+
+
+def _lock_admin() -> None:
+    os.environ["FCC_ADMIN_KEY"] = ADMIN_KEY
+    os.environ["FCC_ADMIN_OPEN"] = "0"
 
 
 def test_llm_schema_validation() -> None:
@@ -36,6 +44,7 @@ def test_llm_schema_validation() -> None:
 
 
 def test_api_endpoints() -> None:
+    _lock_admin()
     app = create_app()
     with TestClient(app) as client:
         r = client.get("/health")
@@ -67,7 +76,10 @@ def test_api_endpoints() -> None:
         assert "fitness" in roster["roster"][0]
         print("OK roster", len(roster["roster"]), "ops", roster["active_ops"])
 
-        r = client.post("/system/advance-analytics?run_eow_if_ready=false")
+        r = client.post(
+            "/system/advance-analytics?run_eow_if_ready=false",
+            headers=ADMIN_HEADERS,
+        )
         assert r.status_code == 200
         adv = r.json()
         assert adv["days_ready"] >= 1
@@ -76,15 +88,18 @@ def test_api_endpoints() -> None:
         # pad to 5 days
         for _ in range(4):
             client.post("/workload/submit", json={"workload": "Batch pattern"})
-            client.post("/system/advance-analytics?run_eow_if_ready=false")
+            client.post(
+                "/system/advance-analytics?run_eow_if_ready=false",
+                headers=ADMIN_HEADERS,
+            )
 
-        r = client.post("/system/end-of-week?force=true")
+        r = client.post("/system/end-of-week?force=true", headers=ADMIN_HEADERS)
         assert r.status_code == 200
         eow = r.json()
         assert eow["dossier"] is not None or eow["days_ready"] >= 0
         print("OK end-of-week", eow.get("dossier_driven"), eow["analytics"]["week_index"])
 
-        r = client.post("/system/trigger-monday-sync")
+        r = client.post("/system/trigger-monday-sync", headers=ADMIN_HEADERS)
         assert r.status_code == 200
         sync = r.json()
         assert "outcomes" in sync
@@ -93,6 +108,7 @@ def test_api_endpoints() -> None:
         r = client.post(
             "/system/upgrade-personnel",
             json={"model_class": "1T"},
+            headers=ADMIN_HEADERS,
         )
         assert r.status_code == 200
         assert r.json()["model_class"] == "1T"

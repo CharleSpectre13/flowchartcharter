@@ -113,6 +113,11 @@ def api_post(
         raise ServerOffline(str(exc)) from exc
 
 
+def _want_local(ctx: typer.Context, local: bool = False) -> bool:
+    obj = ctx.obj if isinstance(getattr(ctx, "obj", None), dict) else {}
+    return bool(local or obj.get("local"))
+
+
 def resolve_mode(api: str, prefer_local: bool = False) -> Tuple[str, Any]:
     """Return ('remote', None) or ('local', FlowChartCharterSystem)."""
     if not prefer_local and probe_server(api):
@@ -179,10 +184,15 @@ def cmd_run(
         "-w",
         help="Workload label (defaults to playbook_name)",
     ),
+    local: bool = typer.Option(
+        False,
+        "--local",
+        help="Force in-memory engine (skip remote server)",
+    ),
 ) -> None:
     """Compile and execute a YAML Charterfile with a Rich progress bar."""
     api = ctx.obj["api"]
-    force_local = ctx.obj["local"]
+    force_local = _want_local(ctx, local)
     mode, system = resolve_mode(api, prefer_local=force_local)
 
     console.print(
@@ -290,10 +300,15 @@ def cmd_submit(
     ctx: typer.Context,
     workload: str = typer.Argument(..., help="Workload description"),
     entropy: Optional[float] = typer.Option(None, "--entropy", "-e", min=0.0, max=1.0),
+    local: bool = typer.Option(
+        False,
+        "--local",
+        help="Force in-memory engine (skip remote server)",
+    ),
 ) -> None:
     """Submit an ad-hoc workload to the Boss Agent."""
     api = ctx.obj["api"]
-    mode, system = resolve_mode(api, prefer_local=ctx.obj["local"])
+    mode, system = resolve_mode(api, prefer_local=_want_local(ctx, local))
     try:
         if mode == "remote":
             body: Dict[str, Any] = {"workload": workload}
@@ -324,10 +339,15 @@ def cmd_monitor(
     ctx: typer.Context,
     interval: float = typer.Option(1.5, "--interval", "-i", help="Refresh seconds"),
     once: bool = typer.Option(False, "--once", help="Single frame then exit"),
+    local: bool = typer.Option(
+        False,
+        "--local",
+        help="Force in-memory engine (skip remote server)",
+    ),
 ) -> None:
     """Live terminal dashboard — roster, fear metrics, tokens, analytics."""
     api = ctx.obj["api"]
-    force_local = ctx.obj["local"]
+    force_local = _want_local(ctx, local)
     mode, system = resolve_mode(api, prefer_local=force_local)
 
     if mode == "local":
@@ -493,10 +513,17 @@ def cmd_monitor(
 
 @app.command("trigger-sync")
 @app.command("sync")
-def cmd_sync(ctx: typer.Context) -> None:
+def cmd_sync(
+    ctx: typer.Context,
+    local: bool = typer.Option(
+        False,
+        "--local",
+        help="Force in-memory engine (skip remote server)",
+    ),
+) -> None:
     """Force Monday Morning Sync (GM talent prune)."""
     api = ctx.obj["api"]
-    mode, system = resolve_mode(api, prefer_local=ctx.obj["local"])
+    mode, system = resolve_mode(api, prefer_local=_want_local(ctx, local))
     try:
         if mode == "remote":
             result = api_post(api, "/system/trigger-monday-sync")
@@ -525,10 +552,15 @@ def cmd_sync(ctx: typer.Context) -> None:
 def cmd_audit_film(
     ctx: typer.Context,
     force: bool = typer.Option(True, "--force/--no-force", help="Force EOW pad"),
+    local: bool = typer.Option(
+        False,
+        "--local",
+        help="Force in-memory engine (skip remote server)",
+    ),
 ) -> None:
     """Trigger Analytics Chief 5-day film room / end-of-week protocol."""
     api = ctx.obj["api"]
-    mode, system = resolve_mode(api, prefer_local=ctx.obj["local"])
+    mode, system = resolve_mode(api, prefer_local=_want_local(ctx, local))
     try:
         if mode == "remote":
             result = api_post(api, f"/system/end-of-week?force={'true' if force else 'false'}")
@@ -551,9 +583,24 @@ def cmd_audit_film(
 
 
 @app.command("status")
-def cmd_status(ctx: typer.Context) -> None:
+def cmd_status(
+    ctx: typer.Context,
+    local: bool = typer.Option(
+        False,
+        "--local",
+        help="Force in-memory engine (skip remote server)",
+    ),
+) -> None:
     """Health check + compact roster."""
     api = ctx.obj["api"]
+    if _want_local(ctx, local):
+        mode, system = resolve_mode(api, prefer_local=True)
+        assert system is not None
+        console.print(
+            f"[green]● LOCAL[/]  roster={len(system.roster)}  "
+            f"tokens={system.token_spend}/{system.token_budget}"
+        )
+        return
     if probe_server(api):
         h = api_get(api, "/health")
         r = api_get(api, "/roster/status")
@@ -575,12 +622,17 @@ def cmd_status(ctx: typer.Context) -> None:
 def cmd_library(
     ctx: typer.Context,
     path: Optional[Path] = typer.Option(None, "--path", help="Local library directory"),
+    local: bool = typer.Option(
+        False,
+        "--local",
+        help="Force in-memory engine (skip remote server)",
+    ),
 ) -> None:
     """List enterprise playbooks (remote /library or local library/)."""
     api = ctx.obj["api"]
     names: List[str] = []
     source = "local"
-    if not ctx.obj["local"] and probe_server(api):
+    if not _want_local(ctx, local) and probe_server(api):
         try:
             data = api_get(api, "/library")
             names = list(data.get("playbooks") or [])
@@ -608,30 +660,65 @@ def cmd_library(
 
 
 @app.command("first-day")
-def cmd_first_day() -> None:
-    """Seed the starter house, walk one job, print a stranger receipt."""
-    os.environ.setdefault("FCC_HARNESS_PERSIST", "1")
-    from flowchartcharter.system import FlowChartCharterSystem
+def cmd_first_day(
+    ctx: typer.Context,
+    local: bool = typer.Option(
+        False,
+        "--local",
+        help="Force offline in-memory engine (accepted before or after the subcommand)",
+    ),
+    out: Optional[Path] = typer.Option(
+        None,
+        "--out",
+        help="First-day workspace directory (default ./fcc-first-day)",
+    ),
+    json_out: bool = typer.Option(False, "--json", help="Print machine-readable JSON only"),
+) -> None:
+    """Five-minute offline onboarding: starter Charterfile, keys, demo, verify."""
+    _ = _want_local(ctx, local) or True
+    os.environ.setdefault("FCC_LLM_PROVIDER", "mock")
+    from flowchartcharter.first_day import run_first_day_onboarding
 
-    out = FlowChartCharterSystem(seed=15).first_day()
-    console.print_json(
-        data={
-            "ok": out.get("ok"),
-            "charter": out.get("charter"),
-            "quality": out.get("quality"),
-            "simulated": bool(out.get("simulated")),
-            "shelves": out.get("shelves"),
-            "receipt_hash": (out.get("receipt") or {}).get("hash"),
-            "claimed_graphrag": False,
-        }
+    result = run_first_day_onboarding(out_dir=out)
+    if json_out:
+        safe = dict(result)
+        safe.pop("private_key_path", None)
+        console.print_json(data=safe)
+        raise typer.Exit(0 if result.get("ok") else 1)
+
+    simulated = bool(result.get("simulated"))
+    banner = (
+        "[bold yellow]SIMULATED[/] mock provider — quality is not earned"
+        if simulated
+        else "[green]LIVE[/] provider path"
     )
+    verified = result.get("verified") or {}
+    body = (
+        f"{banner}\n"
+        f"workspace: {result.get('out_dir')}\n"
+        f"starter Charterfile: {result.get('charterfile')}\n"
+        f"pinned public key: {result.get('public_key')}\n"
+        f"private key: stored locally with mode {result.get('private_key_mode')} "
+        f"(never printed)\n"
+        f"receipt: {result.get('receipt_path')}\n"
+        f"verify: hash_ok={verified.get('hash_ok')} sig={verified.get('sig')} "
+        f"ok={verified.get('ok')}\n"
+        f"quality={result.get('quality')} simulated={simulated}"
+    )
+    console.print(Panel(body, title="fcc first-day — 5-minute offline magic", border_style="cyan"))
+    console.print("[bold]Next steps[/]")
+    for step in result.get("next_steps") or []:
+        console.print(f"  • {step}")
+    raise typer.Exit(0 if result.get("ok") else 1)
 
 
 @app.command("remember")
 def cmd_remember(
     note: str = typer.Argument(..., help="One drip of house memory"),
+    local: bool = typer.Option(False, "--local", help="Accepted for offline ergonomics"),
 ) -> None:
     """Save one note. No corpus required."""
+    _ = local
     os.environ.setdefault("FCC_HARNESS_PERSIST", "1")
     from flowchartcharter.house import dispatch
 
@@ -640,8 +727,12 @@ def cmd_remember(
 
 
 @app.command("ask")
-def cmd_ask(prompt: str = typer.Argument(..., help="Ask the world mouth")) -> None:
+def cmd_ask(
+    prompt: str = typer.Argument(..., help="Ask the world mouth"),
+    local: bool = typer.Option(False, "--local", help="Accepted for offline ergonomics"),
+) -> None:
     """Call Grok or the house chef if present. Else honest none."""
+    _ = local
     from flowchartcharter.house import ask_world
 
     console.print_json(data=ask_world(prompt))
@@ -655,8 +746,10 @@ def cmd_verify(
         "--key",
         help="Pinned Ed25519 public key file (house.pub). Required for signed receipts.",
     ),
+    local: bool = typer.Option(False, "--local", help="Accepted for offline ergonomics"),
 ) -> None:
     """Offline stranger check. No vendor. Signed receipts need a pinned key."""
+    _ = local
     from flowchartcharter.house import verify_receipt_path
 
     out = verify_receipt_path(path, trusted_key=key)
@@ -664,9 +757,97 @@ def cmd_verify(
     raise typer.Exit(0 if out.get("ok") else 1)
 
 
+analytic_app = typer.Typer(help="Deterministic /analytic-ai scoreboard and root-cause")
+app.add_typer(analytic_app, name="analytic")
+
+
+@analytic_app.command("scoreboard")
+def cmd_analytic_scoreboard(
+    contracts: Path = typer.Option(..., "--contracts", exists=True, dir_okay=False),
+    observations: Path = typer.Option(..., "--observations", exists=True, dir_okay=False),
+    out: Optional[Path] = typer.Option(None, "--out", help="Write scoreboard.json"),
+    local: bool = typer.Option(False, "--local", help="Accepted for offline ergonomics"),
+) -> None:
+    """Validate metric contracts and emit a deterministic scoreboard artifact."""
+    _ = local
+    from flowchartcharter.analytic_ai import MetricContractError, run_scoreboard
+    from flowchartcharter.kill_law import persist_dir
+
+    dest = out or (persist_dir() / "scoreboard.json")
+    simulated = (os.environ.get("FCC_LLM_PROVIDER") or "mock").strip().lower() in {
+        "",
+        "mock",
+        "none",
+        "offline",
+    }
+    try:
+        board = run_scoreboard(
+            contracts,
+            observations,
+            out_path=dest,
+            simulated=simulated,
+        )
+    except (MetricContractError, OSError, ValueError) as exc:
+        console.print(f"[red]scoreboard failed:[/] {exc}")
+        raise typer.Exit(1) from exc
+    if board.get("simulated"):
+        console.print("[bold yellow]SIMULATED[/] observations or mock provider")
+    console.print_json(data=board)
+    raise typer.Exit(0)
+
+
+@analytic_app.command("root-cause")
+def cmd_analytic_root_cause(
+    observations: Path = typer.Option(..., "--observations", exists=True, dir_okay=False),
+    scoreboard: Optional[Path] = typer.Option(None, "--scoreboard", exists=True, dir_okay=False),
+    contracts: Optional[Path] = typer.Option(None, "--contracts", exists=True, dir_okay=False),
+    out: Optional[Path] = typer.Option(None, "--out", help="Write root_cause.json"),
+    local: bool = typer.Option(False, "--local", help="Accepted for offline ergonomics"),
+) -> None:
+    """Explain scoreboard misses from evidence pointers. Never invents causes."""
+    _ = local
+    from flowchartcharter.analytic_ai import (
+        MetricContractError,
+        run_root_cause,
+        run_scoreboard,
+    )
+    from flowchartcharter.kill_law import persist_dir
+
+    simulated = (os.environ.get("FCC_LLM_PROVIDER") or "mock").strip().lower() in {
+        "",
+        "mock",
+        "none",
+        "offline",
+    }
+    try:
+        if scoreboard is None:
+            if contracts is None:
+                raise MetricContractError("root-cause needs --scoreboard or --contracts")
+            board = run_scoreboard(contracts, observations, simulated=simulated)
+        else:
+            board = json.loads(scoreboard.read_text(encoding="utf-8"))
+        dest = out or (persist_dir() / "root_cause.json")
+        report = run_root_cause(
+            board,
+            observations,
+            out_path=dest,
+            simulated=simulated,
+        )
+    except (MetricContractError, OSError, ValueError, json.JSONDecodeError) as exc:
+        console.print(f"[red]root-cause failed:[/] {exc}")
+        raise typer.Exit(1) from exc
+    if report.get("simulated"):
+        console.print("[bold yellow]SIMULATED[/] observations or mock provider")
+    console.print_json(data=report)
+    raise typer.Exit(0)
+
+
 @app.command("version")
-def cmd_version() -> None:
+def cmd_version(
+    local: bool = typer.Option(False, "--local", help="Accepted for offline ergonomics"),
+) -> None:
     """Print package version."""
+    _ = local
     try:
         from flowchartcharter import __version__
     except Exception:  # noqa: BLE001

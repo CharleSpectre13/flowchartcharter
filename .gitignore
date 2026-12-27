@@ -17,3 +17,5 @@ fcc_admin_key
 house.ed25519
 house.pub
 *.ed25519
+.fcc-runtime/
+fcc-first-day/

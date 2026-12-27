@@ -1,0 +1,33 @@
+{
+  "evaluated_at": "2026-12-26T00:00:00Z",
+  "simulated": false,
+  "source": "examples/analytic/sample_observations.json",
+  "metrics": {
+    "signup_rate": {
+      "value": "0.110",
+      "as_of": "2026-12-25T00:00:00Z",
+      "source": "warehouse.signups"
+    },
+    "p95_latency_ms": {
+      "value": "280",
+      "as_of": "2026-12-25T12:00:00Z",
+      "source": "traces.p95"
+    }
+  },
+  "evidence": [
+    {
+      "id": "ev-checkout-drop",
+      "metric_id": "signup_rate",
+      "note": "Checkout completion fell after the payment-step change.",
+      "source": "funnel.checkout",
+      "weight": "0.70"
+    },
+    {
+      "id": "ev-campaign-mix",
+      "metric_id": "signup_rate",
+      "note": "Paid traffic mix shifted toward lower-intent queries.",
+      "source": "ads.mix",
+      "weight": "0.30"
+    }
+  ]
+}

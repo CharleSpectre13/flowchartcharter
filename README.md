@@ -117,7 +117,10 @@ ST-01 Init → ST-02 Bind → ST-03 Super-step
 | Command / path | Purpose |
 |----------------|---------|
 | `fcc run playbook.yaml` | Compile + execute Charterfile |
-| `fcc --local …` | Offline / in-memory path |
+| `fcc --local …` / `fcc … --local` | Offline / in-memory path (`--local` works before or after the subcommand) |
+| `fcc first-day --local` | 5-minute offline onboarding: starter Charterfile, pinned keys, verified receipt |
+| `fcc analytic scoreboard` | Deterministic metric-contract scoreboard (`scoreboard.json`) |
+| `fcc analytic root-cause` | Evidence-backed root cause for scoreboard misses (`root_cause.json`) |
 | `fcc-audit` | Live harness probes |
 | `POST /workload/submit` | JSON job → Boss Agent |
 | `POST /system/load-playbook` | Upload Charterfile YAML |

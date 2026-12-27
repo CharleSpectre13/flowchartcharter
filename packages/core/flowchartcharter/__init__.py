@@ -37,6 +37,15 @@ from .executive import (
 from .knowledge_graph import KnowledgeGraph, build_ontology
 from .live_model import LiveModel
 from .house import first_day, remember, ask_world, shelves, verify_receipt_path
+from .first_day import run_first_day_onboarding
+from .analytic_ai import (
+    MetricContract,
+    MetricContractError,
+    validate_metric_contract,
+    run_scoreboard,
+    run_root_cause,
+)
+from .tstack import offload_payload, resolve_pointer, OFFLOAD_THRESHOLD_BYTES
 from .starter_house import STARTER_CHARTER, STARTER_DOCS
 from .llm_bridge import detect_live_provider
 from .stranger_receipt import issue_receipt, verify_receipt, verify_chain
@@ -290,6 +299,15 @@ __all__ = [
     "bind_episode",
     "LiveModel",
     "first_day",
+    "run_first_day_onboarding",
+    "MetricContract",
+    "MetricContractError",
+    "validate_metric_contract",
+    "run_scoreboard",
+    "run_root_cause",
+    "offload_payload",
+    "resolve_pointer",
+    "OFFLOAD_THRESHOLD_BYTES",
     "remember",
     "ask_world",
     "shelves",

@@ -677,7 +677,7 @@ def cmd_first_day(
     """Five-minute offline onboarding: starter Charterfile, keys, demo, verify."""
     _ = _want_local(ctx, local) or True
     os.environ.setdefault("FCC_LLM_PROVIDER", "mock")
-    from flowchartcharter.first_day import run_first_day_onboarding
+    from flowchartcharter.house import run_first_day_onboarding
 
     result = run_first_day_onboarding(out_dir=out)
     if json_out:
@@ -706,6 +706,9 @@ def cmd_first_day(
         f"quality={result.get('quality')} simulated={simulated}"
     )
     console.print(Panel(body, title="fcc first-day — 5-minute offline magic", border_style="cyan"))
+    card = result.get("ruling_card") or ""
+    if card:
+        console.print(Panel(card, title="One-Glance Coach Trust Ruling", border_style="magenta"))
     console.print("[bold]Next steps[/]")
     for step in result.get("next_steps") or []:
         console.print(f"  • {step}")
@@ -755,6 +758,41 @@ def cmd_verify(
     out = verify_receipt_path(path, trusted_key=key)
     console.print_json(data=out)
     raise typer.Exit(0 if out.get("ok") else 1)
+
+
+@app.command("ruling")
+def cmd_ruling(
+    path: str = typer.Argument(..., help="JSON or JSONL receipt"),
+    key: Optional[str] = typer.Option(
+        None,
+        "--key",
+        help="Pinned Ed25519 public key file (house.pub). Never uses the receipt pubkey.",
+    ),
+    tenant: Optional[str] = typer.Option(
+        None,
+        "--tenant",
+        help="Expected tenant_id bound into the receipt hash.",
+    ),
+    json_out: bool = typer.Option(False, "--json", help="Print ruling.json only"),
+    local: bool = typer.Option(False, "--local", help="Accepted for offline ergonomics"),
+) -> None:
+    """One-glance signed Coach Trust Ruling for a receipt."""
+    _ = local
+    from flowchartcharter.house import evaluate_ruling, format_ruling_card
+
+    ruling = evaluate_ruling(path, trusted_key=key, expected_tenant=tenant)
+    if json_out:
+        console.print_json(data=ruling)
+    else:
+        console.print(
+            Panel(
+                format_ruling_card(ruling),
+                title="One-Glance Coach Trust Ruling",
+                border_style="magenta",
+            )
+        )
+        console.print_json(data=ruling)
+    raise typer.Exit(0 if ruling.get("verdict") in {"TRUSTED", "SIMULATED", "HALTED"} else 1)
 
 
 analytic_app = typer.Typer(help="Deterministic /analytic-ai scoreboard and root-cause")

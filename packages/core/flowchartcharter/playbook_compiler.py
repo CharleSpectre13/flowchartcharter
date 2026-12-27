@@ -37,9 +37,9 @@ import yaml
 from pydantic import BaseModel, Field, ValidationError, create_model
 
 from .agents import Agent, AgentStatus, BossAgent
-from .elastic import ElasticRequisitionBoard
-from .metrics import ExecutionMetrics
-from .production import (
+from .extras.elastic import ElasticRequisitionBoard
+from .fitness import ExecutionMetrics
+from .extras.production import (
     LLMExecutionClient,
     LLMExecutionRequest,
     validate_llm_output,
@@ -391,7 +391,7 @@ def compile_playbook(
 
         if unit_kind == "action" and action_type:
             # Validate known ActionUnit types early
-            from .action_units import ACTION_REGISTRY
+            from .extras.action_units import ACTION_REGISTRY
 
             key = str(action_type)
             if key not in ACTION_REGISTRY and key.lower() not in ACTION_REGISTRY:
@@ -813,7 +813,7 @@ def execute_playbook_swarm_unit(
     prior_outputs: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """v1.8 SwarmManager step inside a compiled playbook."""
-    from .swarm_manager import SwarmManager
+    from .extras.swarm_manager import SwarmManager
 
     from .tstack import resolve_prior_outputs
 
@@ -931,7 +931,7 @@ def execute_playbook_action_unit(
     system: Any = None,
 ) -> Dict[str, Any]:
     """v2.0 ActionUnit step — schema gate then external side-effect."""
-    from .action_units import create_action_unit
+    from .extras.action_units import create_action_unit
 
     from .tstack import resolve_prior_outputs
 
@@ -1032,7 +1032,7 @@ def run_compiled_playbook(
     v2.2.0 R5: every unit emits a mandatory RhythmAudit (ST-04) before the
     next unit advances. Maker-checker uses independent Audit Manager role.
     """
-    from .rhythm_gate import (
+    from .extras.rhythm_gate import (
         attach_rhythm,
         build_rhythm_audit,
         enforce_rhythm_or_raise,
@@ -1214,7 +1214,7 @@ def run_compiled_playbook(
         quality = (quality + sum(action_q) / len(action_q)) / 2.0
     all_ok = all(r.get("ok") for r in results) if results else False
     rhythm_pass = all(a.get("passed") for a in rhythm_audits) if rhythm_audits else False
-    from .llm_providers import provider_is_simulated
+    from .extras.llm_providers import provider_is_simulated
 
     provider = None
     client = getattr(system, "llm_client", None)
@@ -1228,7 +1228,7 @@ def run_compiled_playbook(
 
     # Observability counters
     try:
-        from .observability import get_metrics_hub
+        from .extras.observability import get_metrics_hub
 
         hub = get_metrics_hub()
         if hasattr(hub, "observe_rhythm"):
@@ -1257,7 +1257,7 @@ def run_compiled_playbook(
         "version": "2.2.0",
     }
     try:
-        from .charter_memory import bind_episode
+        from .extras.charter_memory import bind_episode
 
         if getattr(system, "knowledge", None) is not None:
             out["episode"] = bind_episode(

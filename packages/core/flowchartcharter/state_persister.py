@@ -279,7 +279,7 @@ class StatePersister:
         # Analytics film room
         analytics = data.get("analytics") or {}
         if analytics and getattr(system, "analytics", None) is not None:
-            from .analytics import DailyTelemetrySnapshot
+            from .extras.analytics import DailyTelemetrySnapshot
 
             system.analytics.day_counter = int(analytics.get("day_counter") or 0)
             if "cycle_counter" in analytics:
@@ -325,7 +325,7 @@ class StatePersister:
             report["analytics_days"] = system.analytics.days_ready()
 
         # Muscle-Memory
-        from .muscle_memory import ExecutionMemoryRecord
+        from .extras.muscle_memory import ExecutionMemoryRecord
 
         mm = getattr(system, "muscle_db", None)
         muscle_rows = data.get("muscle_memory") or []
@@ -376,7 +376,7 @@ class StatePersister:
 
         # Roster TPC / fear indices
         from .agents import Agent, AgentStatus, BossAgent
-        from .metrics import ExecutionMetrics
+        from .fitness import ExecutionMetrics
 
         name_map = {a.name: a for a in system.roster if not isinstance(a, BossAgent)}
         restored_ops = 0

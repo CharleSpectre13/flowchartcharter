@@ -4,37 +4,37 @@ import random
 from typing import Any, Dict, List, Optional, Sequence
 
 from .agents import Agent, AgentStatus, BossAgent
-from .analytics import AnalyticsChief
-from .blackboard import Blackboard, TaskRequest
-from .charter import Charter, FlowUnit
-from .elastic import ElasticRequisitionBoard
-from .executive import ExecutiveBoard
-from .foundations import blueprint_export
-from .knowledge_graph import KnowledgeGraph
-from .living_playbook import LivingPlaybook, seed_living_playbook
-from .metrics import ExecutionMetrics
-from .muscle_memory import (
+from .extras.analytics import AnalyticsChief
+from .extras.blackboard import Blackboard, TaskRequest
+from .extras.charter import Charter, FlowUnit
+from .extras.elastic import ElasticRequisitionBoard
+from .extras.executive import ExecutiveBoard
+from .extras.foundations import blueprint_export
+from .extras.knowledge_graph import KnowledgeGraph
+from .extras.living_playbook import LivingPlaybook, seed_living_playbook
+from .fitness import ExecutionMetrics
+from .extras.muscle_memory import (
     ExecutionMemoryRecord,
     MuscleMemoryVectorDB,
     seed_legacy_refactor,
 )
-from .production import ProductionMuscleMemory, LLMExecutionClient
+from .extras.production import ProductionMuscleMemory, LLMExecutionClient
 from .playbook_compiler import PlaybookCompiler, run_compiled_playbook
 from .state_persister import get_persister
 import os
-from .quantum import (
+from .extras.quantum import (
     DEFAULT_PATHS,
     QuantumRouter,
     contextual_entropy,
     quantum_path_select,
 )
-from .skills import (
+from .extras.skills import (
     AgentSkillRuntime,
     MuscleMemoryRecord,
     MuscleMemoryStore,
     init_boss_agent,
 )
-from .synergy import mean_pair_synergy
+from .extras.synergy import mean_pair_synergy
 
 
 class FlowChartCharterSystem:
@@ -161,7 +161,7 @@ class FlowChartCharterSystem:
         self.playbook_flow_path: List[str] = []
         self.persister = get_persister()
         # v2.1 Coach Trust Hand-Off
-        from .charter_synthesizer import CharterSynthesizer, seed_synthesis_memories
+        from .extras.charter_synthesizer import CharterSynthesizer, seed_synthesis_memories
 
         seed_synthesis_memories(self.muscle_db)  # type: ignore[arg-type]
         self.synthesizer = CharterSynthesizer(
@@ -209,7 +209,7 @@ class FlowChartCharterSystem:
         source_id: str = "",
     ) -> Dict[str, Any]:
         """Delta-ingest a TextUnit into Brain 1. No GraphRAG claim."""
-        from .charter_memory import ingest_text
+        from .extras.charter_memory import ingest_text
 
         return ingest_text(self.knowledge, text, source_id=source_id)
 
@@ -218,7 +218,7 @@ class FlowChartCharterSystem:
         return self.harness.audit(self)
 
     def issue_stranger_receipt(self, *, prev_hash: str = "") -> Dict[str, Any]:
-        from .stranger_receipt import issue_receipt
+        from .house import issue_receipt
 
         prev = prev_hash or str((getattr(self, "last_receipt", None) or {}).get("hash") or "")
         rec = issue_receipt(self, prev_hash=prev)
@@ -375,7 +375,7 @@ class FlowChartCharterSystem:
     ) -> Dict[str, Any]:
         """ST-01..ST-06 + Living Playbook ascension + Muscle-Memory."""
         if force_quality is not None and os.environ.get("FCC_ALLOW_FORCE_QUALITY", "0") != "1":
-            from .rhythm_gate import ForceQualityForbidden
+            from .extras.rhythm_gate import ForceQualityForbidden
 
             raise ForceQualityForbidden("earned rhythm: force_quality is banned")
         if not self.harness.kill.armed:
@@ -631,7 +631,7 @@ class FlowChartCharterSystem:
             "dry_run": True,
             "budget_halt": bool(getattr(self, "token_spend", 0) > self.token_budget),
         }
-        from .rhythm_gate import independent_audit
+        from .extras.rhythm_gate import independent_audit
 
         audit = independent_audit(
             result=ev_payload,
@@ -704,7 +704,7 @@ class FlowChartCharterSystem:
         )
         self.blackboard.post_vector(budget_vec)
 
-        from .llm_providers import provider_is_simulated
+        from .extras.llm_providers import provider_is_simulated
 
         provider = None
         bridge = getattr(self.llm_client, "bridge", None)
@@ -820,7 +820,7 @@ class FlowChartCharterSystem:
         if q:
             hit = self.harness.retrieve(q, mode=str(payload.get("mode") or "simple"))
             snap["retrieval"] = hit.to_dict()
-        from .charter_memory import bind_episode
+        from .extras.charter_memory import bind_episode
 
         snap["episode"] = bind_episode(
             self.knowledge,
@@ -978,7 +978,7 @@ class FlowChartCharterSystem:
     def persist_brain(self) -> str:
         """Delta KG + stranger receipt when persist is on."""
         from .kill_law import persist_dir, persist_enabled
-        from .stranger_receipt import issue_receipt, persist_receipt
+        from .house import issue_receipt, persist_receipt
 
         if not persist_enabled():
             return ""

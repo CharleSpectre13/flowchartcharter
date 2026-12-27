@@ -1,19 +1,24 @@
-"""python -m flowchartcharter.house_cli <cmd> [arg]"""
+"""Deprecated 1-release shim for flowchartcharter.house_cli.
+
+Import from flowchartcharter.extras.house_cli instead. This shim remains for one release.
+"""
 
 from __future__ import annotations
 
-import json
-import sys
+import warnings as _warnings
 
-from .house import dispatch
+_warnings.warn(
+    "flowchartcharter.house_cli is deprecated and will be removed after one release; "
+    "import from flowchartcharter.extras.house_cli instead.",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
+from flowchartcharter.extras.house_cli import main  # noqa: F401
 
-def main(argv: list[str] | None = None) -> int:
-    args = list(sys.argv[1:] if argv is None else argv)
-    cmd = args[0] if args else "status"
-    arg = args[1] if len(args) > 1 else ""
-    print(json.dumps(dispatch(cmd, arg), default=str))
-    return 0
+__all__ = [
+    "main",
+]
 
 
 if __name__ == "__main__":

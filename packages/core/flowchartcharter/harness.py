@@ -14,15 +14,15 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
-from .action_units import (
+from .extras.action_units import (
     ActionUnit,
     ActionUnit_GitHubPR,
     ActionUnit_SlackWebhook,
     create_action_unit,
 )
-from .durable_notebook import DurableNotebook, NotebookRecord
-from .execution_sandbox import ExecutionSandbox
-from .retrieval_port import RetrievalPort, RetrievalResult
+from .extras.durable_notebook import DurableNotebook, NotebookRecord
+from .extras.execution_sandbox import ExecutionSandbox
+from .extras.retrieval_port import RetrievalPort, RetrievalResult
 
 
 class KillState(str, Enum):
@@ -223,7 +223,7 @@ class HarnessKernel:
 
     def audit(self, system: Any) -> Dict[str, Any]:
         """Live toolbox: halt / cite / episode / QFS. Not a self-grade."""
-        from .system_audit import run_system_audit
+        from .extras.system_audit import run_system_audit
 
         receipt = run_system_audit(system)
         self.notebook.commit(
@@ -251,7 +251,7 @@ class HarnessKernel:
 
 
 def _rhythm_from_action(result: Dict[str, Any], unit_id: str) -> Dict[str, Any]:
-    from .rhythm_gate import attach_rhythm, independent_audit
+    from .extras.rhythm_gate import attach_rhythm, independent_audit
 
     existing = result.get("rhythm_audit")
     if (

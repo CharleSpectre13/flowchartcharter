@@ -6,15 +6,15 @@ from enum import Enum
 from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 from .fitness import INDUSTRY_BENCHMARK, fitness
-from .production import (
+from .extras.production import (
     LLMExecutionClient,
     LLMExecutionRequest,
     apply_execution_to_agent,
     WorkerTaskResult,
 )
-from .metrics import ExecutionMetrics
-from .prompts import BOSS_ACKNOWLEDGEMENT, BOSS_AGENT_SYSTEM_PROMPT
-from .survival import (
+from .fitness import ExecutionMetrics
+from .extras.prompts import BOSS_ACKNOWLEDGEMENT, BOSS_AGENT_SYSTEM_PROMPT
+from .extras.survival import (
     GenerationParameters,
     LedgerEntry,
     LeanRehireDecision,
@@ -29,14 +29,14 @@ from .survival import (
 )
 
 if TYPE_CHECKING:
-    from .analytics import RosterRecommendationDossier
-    from .headhunter import HeadhunterProtocol
-    from .hybrid_router import HybridBossRouter, RouteDecision
-    from .knowledge_graph import KnowledgeGraph
-    from .multi_hop_reasoner import MultiHopReasoner, MultiHopResultSchema
-    from .muscle_memory import MuscleMemoryVectorDB
-    from .swarm_manager import SwarmManager
-    from .synthesis_squad import GlobalSynthesisReport, LazyGlobalSynthesisSquad
+    from .extras.analytics import RosterRecommendationDossier
+    from .extras.headhunter import HeadhunterProtocol
+    from .extras.hybrid_router import HybridBossRouter, RouteDecision
+    from .extras.knowledge_graph import KnowledgeGraph
+    from .extras.multi_hop_reasoner import MultiHopReasoner, MultiHopResultSchema
+    from .extras.muscle_memory import MuscleMemoryVectorDB
+    from .extras.swarm_manager import SwarmManager
+    from .extras.synthesis_squad import GlobalSynthesisReport, LazyGlobalSynthesisSquad
 
 
 PATH_EXPECTED = {
@@ -345,11 +345,11 @@ class BossAgent(Agent):
     def _ensure_hybrid_stack(self) -> None:
         if self._hybrid_router is not None:
             return
-        from .hybrid_router import HybridBossRouter
-        from .knowledge_graph import KnowledgeGraph
-        from .multi_hop_reasoner import MultiHopReasoner
-        from .muscle_memory import MuscleMemoryVectorDB
-        from .synthesis_squad import LazyGlobalSynthesisSquad
+        from .extras.hybrid_router import HybridBossRouter
+        from .extras.knowledge_graph import KnowledgeGraph
+        from .extras.multi_hop_reasoner import MultiHopReasoner
+        from .extras.muscle_memory import MuscleMemoryVectorDB
+        from .extras.synthesis_squad import LazyGlobalSynthesisSquad
 
         self._kg = KnowledgeGraph()
         self._muscle = MuscleMemoryVectorDB(quiet=True)
@@ -422,7 +422,7 @@ class BossAgent(Agent):
 
         if decision.lane.value == "simple":
             # Honest retrieval Port: muscle-memory first; never claim GraphRAG
-            from .retrieval_port import RetrievalPort
+            from .extras.retrieval_port import RetrievalPort
 
             port = RetrievalPort(muscle=self._muscle)
             retrieved = port.retrieve(
@@ -486,7 +486,7 @@ class BossAgent(Agent):
                     notes=workload[:80],
                 )
             envelope["result"] = mhr.model_dump()
-            from .retrieval_port import RetrievalPort
+            from .extras.retrieval_port import RetrievalPort
 
             envelope["retrieval"] = (
                 RetrievalPort(muscle=self._muscle, kg=getattr(self._multi_hop, "kg", None))
@@ -531,7 +531,7 @@ class BossAgent(Agent):
         if report.playbook_committed:
             self.playbook.append(f"Committed global report {report.report_id}")
         envelope["result"] = report.model_dump()
-        from .retrieval_port import RetrievalPort
+        from .extras.retrieval_port import RetrievalPort
 
         envelope["retrieval"] = (
             RetrievalPort(muscle=self._muscle, kg=self._kg)
@@ -561,7 +561,7 @@ class BossAgent(Agent):
         threshold: float = 0.90,
     ) -> Dict[str, Any]:
         """ST-04 Rhythm Marker gate for hybrid lanes (maker-checker JSON only)."""
-        from .vectors import RhythmAudit
+        from .extras.vectors import RhythmAudit
 
         passed = quality >= threshold and not issues
         audit = RhythmAudit(
@@ -595,8 +595,8 @@ class BossAgent(Agent):
     def _ensure_v18_stack(self) -> None:
         if self._swarm is not None and self._headhunter is not None:
             return
-        from .headhunter import HeadhunterProtocol
-        from .swarm_manager import SwarmManager
+        from .extras.headhunter import HeadhunterProtocol
+        from .extras.swarm_manager import SwarmManager
 
         if self._swarm is None:
             self._swarm = SwarmManager(

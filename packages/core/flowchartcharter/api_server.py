@@ -27,8 +27,8 @@ from pydantic import BaseModel, Field, field_validator
 
 from .agents import AgentStatus, BossAgent
 from .system import FlowChartCharterSystem
-from .observability import get_metrics_hub
-from .security import ensure_admin_key_on_boot, require_admin_key
+from .extras.observability import get_metrics_hub
+from .extras.security import ensure_admin_key_on_boot, require_admin_key
 from .state_persister import get_persister
 
 try:
@@ -406,6 +406,22 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    @app.middleware("http")
+    async def bind_request_tenant(request: Request, call_next):  # type: ignore[no-untyped-def]
+        from .tenant import bind_tenant, request_tenant_header
+
+        header = request_tenant_header(request.headers)
+        system = None
+        try:
+            system = get_state().system
+        except RuntimeError:
+            system = None
+        tid = bind_tenant(header=header or None, system=system)
+        request.state.tenant_id = tid
+        response = await call_next(request)
+        response.headers["X-FCC-Tenant"] = tid
+        return response
+
     @app.exception_handler(Exception)
     async def unhandled_error(request: Request, exc: Exception):
         return JSONResponse(
@@ -429,39 +445,67 @@ def create_app() -> FastAPI:
             roster_size=len(st.system.roster),
         )
 
+    def _tenant_kill(request: Request) -> Any:
+        from .kill_law import current_kill
+        from .tenant import bind_tenant, request_tenant_header
+
+        header = request_tenant_header(request.headers)
+        tid = bind_tenant(header=header or None, system=get_state().system)
+        kill = current_kill()
+        return tid, kill
+
     @app.get("/system/harness", tags=["system"])
     async def harness_status(
+        request: Request,
         _auth: str = Depends(require_admin_key),
     ) -> Dict[str, Any]:
         st = get_state()
         h = getattr(st.system, "harness", None)
+        tid, kill = _tenant_kill(request)
         if h is None:
-            return {"ok": False, "reason": "no_harness"}
+            return {"ok": False, "reason": "no_harness", "tenant_id": tid}
         snap = h.snapshot()
         snap["version"] = ENGINE_VERSION
+        snap["tenant_id"] = tid
+        snap["armed"] = bool(getattr(kill, "armed", True))
+        snap["kill_state"] = getattr(getattr(kill, "state", None), "value", "")
         return snap
 
     @app.post("/system/harness/halt", tags=["system"])
     async def harness_halt(
+        request: Request,
         _auth: str = Depends(require_admin_key),
     ) -> Dict[str, Any]:
+        tid, kill = _tenant_kill(request)
+        kill.halt("api")
         st = get_state()
         h = getattr(st.system, "harness", None)
-        if h is None:
-            return {"ok": False, "reason": "no_harness"}
-        h.halt("api")
-        return {"ok": True, **h.snapshot()}
+        snap = h.snapshot() if h is not None else {}
+        return {
+            **snap,
+            "ok": True,
+            "tenant_id": tid,
+            "armed": bool(getattr(kill, "armed", False)),
+            "kill_state": getattr(getattr(kill, "state", None), "value", ""),
+        }
 
     @app.post("/system/harness/arm", tags=["system"])
     async def harness_arm(
+        request: Request,
         _auth: str = Depends(require_admin_key),
     ) -> Dict[str, Any]:
+        tid, kill = _tenant_kill(request)
+        kill.arm()
         st = get_state()
         h = getattr(st.system, "harness", None)
-        if h is None:
-            return {"ok": False, "reason": "no_harness"}
-        h.arm()
-        return {"ok": True, **h.snapshot()}
+        snap = h.snapshot() if h is not None else {}
+        return {
+            **snap,
+            "ok": True,
+            "tenant_id": tid,
+            "armed": bool(getattr(kill, "armed", True)),
+            "kill_state": getattr(getattr(kill, "state", None), "value", ""),
+        }
 
     @app.get("/", tags=["ops"])
     async def root() -> Dict[str, Any]:
@@ -688,7 +732,7 @@ def create_app() -> FastAPI:
     @app.post("/action/execute", tags=["action"])
     async def action_execute(body: ActionExecuteRequest) -> Dict[str, Any]:
         """Execute ActionUnit with schema gate + secret-safe telemetry (v2.0)."""
-        from .action_units import create_action_unit, security_audit_action_result
+        from .extras.action_units import create_action_unit, security_audit_action_result
         from .agents import BossAgent
 
         st = get_state()
@@ -751,7 +795,7 @@ def create_app() -> FastAPI:
     @app.get("/action/security-audit", tags=["action"])
     async def action_security_audit_probe() -> Dict[str, Any]:
         """Run static security probe: schema fail + redaction guarantees."""
-        from .action_units import (
+        from .extras.action_units import (
             ActionUnit_GitHubPR,
             ActionUnit_SlackWebhook,
             security_audit_action_result,
@@ -1052,21 +1096,19 @@ def create_app() -> FastAPI:
         body: TenantEnsureRequest,
         _auth: str = Depends(require_admin_key),
     ) -> Dict[str, Any]:
-        from .tenant import get_tenant_registry
+        from .tenant import bind_tenant, get_tenant_registry
 
         st = get_state()
         reg = get_tenant_registry()
         eng = reg.get_or_create(body.tenant_id, cfo_ceiling=body.cfo_ceiling)
-        # Optionally switch live system tenant context
-        st.system.tenant_id = eng.tenant_id
-        st.system.tenant = eng
+        bind_tenant(eng.tenant_id, system=st.system)
         return {"version": ENGINE_VERSION, "tenant": eng.stats()}
 
     @app.get("/system/llm/providers", tags=["system"])
     async def llm_providers(
         _auth: str = Depends(require_admin_key),
     ) -> Dict[str, Any]:
-        from .llm_providers import active_provider_name, list_providers
+        from .extras.llm_providers import active_provider_name, list_providers
 
         return {
             "version": ENGINE_VERSION,
@@ -1089,7 +1131,7 @@ def create_app() -> FastAPI:
         _auth: str = Depends(require_admin_key),
     ) -> Dict[str, Any]:
         """Run golden-task structured-output suite (mock-safe)."""
-        from .llm_providers import run_golden_evals
+        from .extras.llm_providers import run_golden_evals
 
         st = get_state()
         return await asyncio.to_thread(
@@ -1102,7 +1144,7 @@ def create_app() -> FastAPI:
         _auth: str = Depends(require_admin_key),
     ) -> Dict[str, Any]:
         """Gate 2: live goldens under CFO ceiling. Honest if Port is not live."""
-        from .live_golden import run_live_goldens
+        from .extras.live_golden import run_live_goldens
 
         st = get_state()
         return await asyncio.to_thread(

@@ -1,4 +1,9 @@
-/** Studio runtime — Tensor Routing + 5 agent skills (mirrors core v0.5). */
+/**
+ * Studio runtime — Tensor Routing + 5 agent skills (mirrors core v0.5).
+ *
+ * DEMO / SIMULATED: this surface uses a deterministic local fixture PRNG.
+ * It is not live FlowChartCharter engine telemetry.
+ */
 
 export type AgentStatus = "Active" | "Promoted" | "Demoted" | "Fired";
 
@@ -124,12 +129,22 @@ export const AGENT_SKILLS = [
   "AdjustCorporateRoster",
 ] as const;
 
+/** Deterministic demo fixture seed — never Math.random live telemetry. */
+let demoSeed = 0x9e3779b9;
+
+function nextDemo(): number {
+  demoSeed = (Math.imul(demoSeed, 1664525) + 1013904223) >>> 0;
+  return demoSeed / 0x100000000;
+}
+
 function uid() {
-  return Math.random().toString(36).slice(2, 10);
+  return Math.floor(nextDemo() * 0xffffffff)
+    .toString(36)
+    .slice(2, 10);
 }
 
 function rand(min: number, max: number) {
-  return min + Math.random() * (max - min);
+  return min + nextDemo() * (max - min);
 }
 
 function shannonEntropy(probs: number[]): number {

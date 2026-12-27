@@ -1,9 +1,9 @@
 """FlowChartCharter core — execution-and-quality-first multi-agent state-charts."""
 
-from .metrics import ExecutionMetrics
+from .fitness import ExecutionMetrics
 from .agents import Agent, BossAgent, AgentStatus, WorkerNode
-from .blackboard import Blackboard, TaskRequest
-from .charter import FlowUnit, Charter, CharterState
+from .extras.blackboard import Blackboard, TaskRequest
+from .extras.charter import FlowUnit, Charter, CharterState
 from .system import FlowChartCharterSystem
 from .fitness import (
     fitness,
@@ -19,7 +19,7 @@ from .fitness import (
     COST_NORM,
     INDUSTRY_BENCHMARK,
 )
-from .vectors import (
+from .extras.vectors import (
     StrategyVector,
     BudgetVector,
     GovernanceVector,
@@ -27,17 +27,17 @@ from .vectors import (
     RhythmAudit,
     validate_executive_payload,
 )
-from .executive import (
+from .extras.executive import (
     CEOAgent,
     CFOAgent,
     BoardAgent,
     RhythmValidatorAgent,
     ExecutiveBoard,
 )
-from .knowledge_graph import KnowledgeGraph, build_ontology
-from .live_model import LiveModel
+from .extras.knowledge_graph import KnowledgeGraph, build_ontology
+from .extras.live_model import LiveModel
 from .house import first_day, remember, ask_world, shelves, verify_receipt_path
-from .first_day import run_first_day_onboarding
+from .house import run_first_day_onboarding
 from .analytic_ai import (
     MetricContract,
     MetricContractError,
@@ -46,10 +46,10 @@ from .analytic_ai import (
     run_root_cause,
 )
 from .tstack import offload_payload, resolve_pointer, OFFLOAD_THRESHOLD_BYTES
-from .starter_house import STARTER_CHARTER, STARTER_DOCS
-from .llm_bridge import detect_live_provider
-from .stranger_receipt import issue_receipt, verify_receipt, verify_chain
-from .charter_memory import (
+from .house import STARTER_CHARTER, STARTER_DOCS
+from .extras.llm_bridge import detect_live_provider
+from .house import issue_receipt, verify_receipt, verify_chain
+from .extras.charter_memory import (
     TextUnit,
     ProposedGraph,
     VerifyVerdict,
@@ -60,13 +60,13 @@ from .charter_memory import (
     run_reindex_loop,
     bind_episode,
 )
-from .foundations import (
+from .extras.foundations import (
     FOUNDATIONS,
     foundations_table,
     blueprint_export,
     FLOW_UNIT_BLUEPRINT,
 )
-from .quantum import (
+from .extras.quantum import (
     QuantumRouter,
     quantum_path_select,
     build_superposition,
@@ -83,25 +83,25 @@ from .quantum import (
     PATH_CLEANSING,
     PATH_LITE,
 )
-from .synergy import (
+from .extras.synergy import (
     synergy_score,
     structural_divergence,
     handoff_synergy,
     mean_pair_synergy,
 )
-from .skills import (
+from .extras.skills import (
     AgentSkillRuntime,
     MuscleMemoryStore,
     MuscleMemoryRecord,
     RosterAction,
     init_boss_agent,
 )
-from .prompts import (
+from .extras.prompts import (
     BOSS_AGENT_SYSTEM_PROMPT,
     BOSS_ACKNOWLEDGEMENT,
     AGENT_SKILL_SCHEMAS,
 )
-from .reference_engine import (
+from .extras.reference_engine import (
     TypedFlowUnit,
     AgentFitness,
     ReferenceQuantumRouter,
@@ -112,7 +112,7 @@ from .reference_engine import (
     run_reference_simulation,
     apply_reference_telemetry,
 )
-from .muscle_memory import (
+from .extras.muscle_memory import (
     ExecutionMemoryRecord,
     MuscleMemoryVectorDB,
     encode_state,
@@ -120,7 +120,7 @@ from .muscle_memory import (
     seed_legacy_refactor,
     run_muscle_memory_simulation,
 )
-from .survival import (
+from .extras.survival import (
     SurvivalStatus,
     GenerationParameters,
     LedgerEntry,
@@ -132,8 +132,8 @@ from .survival import (
     lean_rehire_check,
     should_fire_from_ledger,
 )
-from .elastic import ElasticRequisitionBoard, PhantomRecord
-from .living_playbook import (
+from .extras.elastic import ElasticRequisitionBoard, PhantomRecord
+from .extras.living_playbook import (
     LivingPlaybook,
     AscendedMemoryRecord,
     AbstractedKPIs,
@@ -141,7 +141,7 @@ from .living_playbook import (
     objective_signature_from_payload,
     capability_map_from_path,
 )
-from .llm_bridge import (  # noqa: F401
+from .extras.llm_bridge import (  # noqa: F401
     LLMBridge,
     LLMNodeOutput,
     LLMBridgeConfig,
@@ -149,14 +149,14 @@ from .llm_bridge import (  # noqa: F401
     ProviderUsage,
     resolve_provider_key,
 )
-from .simulation_sandbox import (
+from .extras.simulation_sandbox import (
     SimulationSandbox,
     ScenarioSandbox,
     run_phase2_sandbox,
 )
-from .observability import get_metrics_hub, MetricsHub
+from .extras.observability import get_metrics_hub, MetricsHub
 from .state_persister import StatePersister, get_persister
-from .security import require_admin_key, ensure_admin_key_on_boot
+from .extras.security import require_admin_key, ensure_admin_key_on_boot
 from .playbook_compiler import (
     PlaybookCompiler,
     CompiledPlaybook,
@@ -165,7 +165,7 @@ from .playbook_compiler import (
     hydrate_system,
     run_compiled_playbook,
 )
-from .production import (
+from .extras.production import (
     LLMExecutionClient,
     LLMExecutionRequest,
     LLMExecutionResponse,
@@ -176,7 +176,7 @@ from .production import (
     run_workers_parallel,
     WorkerTask,
 )
-from .analytics import (
+from .extras.analytics import (
     AnalyticsChief,
     RosterRecommendationDossier,
     DailyTelemetrySnapshot,
@@ -184,19 +184,19 @@ from .analytics import (
     CheatCodeExtraction,
     WORKWEEK_DAYS,
 )
-from .hybrid_router import HybridBossRouter, RouteLane, RouteDecision
-from .multi_hop_reasoner import (
+from .extras.hybrid_router import HybridBossRouter, RouteLane, RouteDecision
+from .extras.multi_hop_reasoner import (
     MultiHopReasoner,
     HopSchema,
     MultiHopResultSchema,
 )
-from .synthesis_squad import (
+from .extras.synthesis_squad import (
     LazyGlobalSynthesisSquad,
     GlobalSynthesisReport,
     CommunityMapResult,
     SynthesisSquadMember,
 )
-from .swarm_manager import (
+from .extras.swarm_manager import (
     SwarmManager,
     SwarmItemSchema,
     SwarmItemResultSchema,
@@ -208,10 +208,12 @@ from .secret_vault import SecretScrubber, StatePersisterVault, scrub_payload
 from .tenant import (
     TenantNamespacedEngine,
     TenantRegistry,
+    bind_tenant,
     get_tenant_registry,
+    request_tenant_header,
     resolve_tenant_id,
 )
-from .rhythm_gate import (
+from .extras.rhythm_gate import (
     RhythmViolationError,
     ForceQualityForbidden,
     EvidenceBundle,
@@ -222,17 +224,17 @@ from .rhythm_gate import (
     enforce_rhythm_or_raise,
     marker_for_unit,
 )
-from .llm_providers import list_providers, run_golden_evals, DEFAULT_GOLDEN_TASKS
-from .live_golden import run_live_goldens
-from .retrieval_port import RetrievalPort, RetrievalResult, RetrievalHit
+from .extras.llm_providers import list_providers, run_golden_evals, DEFAULT_GOLDEN_TASKS
+from .extras.live_golden import run_live_goldens
+from .extras.retrieval_port import RetrievalPort, RetrievalResult, RetrievalHit
 from .harness import HarnessKernel, KillSwitch, KillSwitchError, ToolPort
-from .execution_sandbox import ExecutionSandbox, SandboxPolicy
-from .durable_notebook import DurableNotebook
+from .extras.execution_sandbox import ExecutionSandbox, SandboxPolicy
+from .extras.durable_notebook import DurableNotebook
 from .kill_law import bind as bind_kill_law
 from .kill_law import refuse_side_effect
-from .system_audit import run_system_audit, format_audit_report
+from .extras.system_audit import run_system_audit, format_audit_report
 
-from .charter_synthesizer import (
+from .extras.charter_synthesizer import (
     CharterSynthesizer,
     CharterDraft,
     CharterDraftStatus,
@@ -241,7 +243,7 @@ from .charter_synthesizer import (
     seed_synthesis_memories,
     validate_synthesized_unit,
 )
-from .action_units import (
+from .extras.action_units import (
     ActionUnit,
     ActionUnit_SlackWebhook,
     ActionUnit_GitHubPR,
@@ -253,7 +255,7 @@ from .action_units import (
     security_audit_action_result,
     ENTANGLEMENT_SCHEMA_PENALTY,
 )
-from .headhunter import (
+from .extras.headhunter import (
     HeadhunterProtocol,
     TalentProfile,
     SandboxTalentResult,
@@ -474,6 +476,9 @@ __all__ = [
     "TenantRegistry",
     "get_tenant_registry",
     "resolve_tenant_id",
+    "bind_tenant",
+    "request_tenant_header",
+    "CORE_MODULES",
     "RhythmViolationError",
     "ForceQualityForbidden",
     "EvidenceBundle",
@@ -492,6 +497,23 @@ __all__ = [
     "RetrievalHit",
 ]
 
+
+CORE_MODULES = (
+    "system",
+    "playbook_compiler",
+    "house",
+    "kill_law",
+    "harness",
+    "secret_vault",
+    "state_persister",
+    "tenant",
+    "analytic_ai",
+    "tstack",
+    "fitness",
+    "fcc_cli",
+    "api_server",
+    "agents",
+)
 
 _REEXPORT_FITNESS = (DEFAULT_ALPHA, DEFAULT_BETA, DEFAULT_GAMMA, DEFAULT_DELTA)
 _REEXPORT_PUBLIC = (

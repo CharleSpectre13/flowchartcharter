@@ -71,7 +71,7 @@ function MasterDashboard() {
                 </span>
               </h1>
               <p className="text-xs text-muted">
-                Run a charter — agents follow the map
+                DEMO / SIMULATED fixture — not live engine telemetry
               </p>
             </div>
           </div>

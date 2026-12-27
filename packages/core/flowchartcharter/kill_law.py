@@ -236,7 +236,7 @@ def refuse_side_effect(action_type: str = "") -> Optional[str]:
     if kind and kind not in ("llm_live",):
         allow = getattr(getattr(sandbox, "policy", None), "allowlist", None)
         if allow is not None and kind not in allow:
-            from .execution_sandbox import ALLOWED_ACTIONS
+            from .extras.execution_sandbox import ALLOWED_ACTIONS
 
             if kind not in ALLOWED_ACTIONS:
                 return "action_not_allowlisted"

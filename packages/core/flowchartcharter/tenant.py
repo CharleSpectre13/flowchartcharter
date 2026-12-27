@@ -129,3 +129,39 @@ def resolve_tenant_id(
     if header and str(header).strip():
         return str(header).strip()
     return os.environ.get("FCC_TENANT_ID", env_default) or env_default
+
+
+def request_tenant_header(headers: Any) -> str:
+    """Read the tenant id from common HTTP header spellings."""
+    if headers is None:
+        return ""
+    getter = getattr(headers, "get", None)
+    if getter is None:
+        return ""
+    for key in ("x-fcc-tenant", "x-tenant-id", "X-FCC-Tenant", "X-Tenant-Id"):
+        value = getter(key)
+        if value and str(value).strip():
+            return str(value).strip()
+    return ""
+
+
+def bind_tenant(
+    explicit: Optional[str] = None,
+    *,
+    header: Optional[str] = None,
+    system: Any = None,
+) -> str:
+    """Bind tenant_id onto kill-law workspace and optional run context."""
+    from .kill_law import set_workspace
+
+    tid = resolve_tenant_id(explicit, header=header)
+    set_workspace(tid)
+    engine = get_tenant_registry().get_or_create(tid)
+    if system is not None:
+        system.tenant_id = tid
+        system.tenant = engine
+        system.workspace_id = tid
+        harness = getattr(system, "harness", None)
+        if harness is not None and getattr(harness, "workspace_id", None) == tid:
+            harness.workspace_id = tid
+    return tid

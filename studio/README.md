@@ -2,6 +2,10 @@
 
 Interactive glanceable UI for the FlowChartCharter engine (now part of the monorepo).
 
+**Status: DEMO / SIMULATED preview.** Studio telemetry is a deterministic local
+fixture. It is not live data from `packages/core` and must not be read as
+production receipts, quality scores, or halt state.
+
 **Canonical home:** this directory inside https://github.com/CharleSpectre13/flowchartcharter
 
 The former standalone repo `flowchartcharter-studio` is a read-only redirect.

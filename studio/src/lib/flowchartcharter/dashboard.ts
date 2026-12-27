@@ -1,6 +1,7 @@
 /**
  * Master Dashboard engine — Gemini reference + FlowChartCharter core.
- * Simple control surface for charter execution, Muscle-Memory, and Monday Sync.
+ * DEMO / SIMULATED control surface. Numbers are local fixture state, not live
+ * engine telemetry from packages/core.
  */
 
 export type AgentStatus = "ACTIVE" | "PROMOTED" | "FIRED";

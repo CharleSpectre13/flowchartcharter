@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FITNESS = ROOT / "packages" / "core" / "flowchartcharter" / "fitness.py"
-VECTORS = ROOT / "packages" / "core" / "flowchartcharter" / "vectors.py"
+VECTORS = ROOT / "packages" / "core" / "flowchartcharter" / "extras" / "vectors.py"
 ENGINEERING_SKILL = ROOT / ".grok" / "skills" / "flowchartcharter-engineering" / "SKILL.md"
 COMMS_SKILL = ROOT / ".grok" / "skills" / "executive-comms-protocol" / "SKILL.md"
 

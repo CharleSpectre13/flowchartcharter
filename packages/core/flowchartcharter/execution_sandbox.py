@@ -8,8 +8,7 @@ No raw shell. Dry-run is the default.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, FrozenSet, Optional
-
+from typing import FrozenSet, Optional
 
 ALLOWED_ACTIONS: FrozenSet[str] = frozenset(
     {

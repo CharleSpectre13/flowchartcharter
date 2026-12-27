@@ -28,7 +28,6 @@ from .muscle_memory import (
     encode_state,
 )
 from .playbook_compiler import (
-    CompiledPlaybook,
     PlaybookCompileError,
     compile_playbook,
 )
@@ -370,9 +369,7 @@ def _maybe_port_rank_units(
             k = str(raw)
             if k not in _UNIT_LIBRARY or k in seen:
                 continue
-            if k in _ACTION_UNIT_REQUIREMENTS and not validate_synthesized_unit(
-                k, goal
-            ):
+            if k in _ACTION_UNIT_REQUIREMENTS and not validate_synthesized_unit(k, goal):
                 continue
             seen.add(k)
             cleaned.append(k)
@@ -452,10 +449,7 @@ def _roster_from_units(units: Sequence[FlowUnitDraft]) -> List[RosterDraft]:
         if not caps:
             caps = ["general"]
         by_role.setdefault(key, set()).update(caps)
-    return [
-        RosterDraft(role=role, capabilities=sorted(caps))
-        for role, caps in by_role.items()
-    ]
+    return [RosterDraft(role=role, capabilities=sorted(caps)) for role, caps in by_role.items()]
 
 
 def charter_to_yaml(charter: SynthesizedCharterSchema) -> str:
@@ -517,9 +511,7 @@ def audit_cfo_ceiling(
 
     adjusted = proposed
     if proposed > coach:
-        findings.append(
-            f"proposed_ceiling {proposed} > coach_ceiling {coach}; clamped"
-        )
+        findings.append(f"proposed_ceiling {proposed} > coach_ceiling {coach}; clamped")
         adjusted = coach
     if sum_tokens > adjusted:
         # Lift ceiling to cover sum if still under coach, else shrink unit budgets
@@ -638,13 +630,9 @@ class CharterSynthesizer:
             muscle_memory_ids=mem_ids,
             estimated_token_total=sum(u.expected_tokens for u in units),
         )
-        draft_schema, cfo_audit = audit_cfo_ceiling(
-            draft_schema, coach_ceiling=ceiling
-        )
+        draft_schema, cfo_audit = audit_cfo_ceiling(draft_schema, coach_ceiling=ceiling)
         if not cfo_audit.passed:
-            raise PlaybookCompileError(
-                f"CFO ceiling audit failed: {cfo_audit.findings}"
-            )
+            raise PlaybookCompileError(f"CFO ceiling audit failed: {cfo_audit.findings}")
 
         yaml_text = charter_to_yaml(draft_schema)
 
@@ -660,16 +648,16 @@ class CharterSynthesizer:
         quality = 0.96 if muscle_hits else 0.91
         rhythm = RhythmAudit(
             marker="coach_trust_synthesize",
-            charter_id=compiled.playbook_id
-            if hasattr(compiled, "playbook_id")
-            else draft_schema.playbook_name,
+            charter_id=(
+                compiled.playbook_id
+                if hasattr(compiled, "playbook_id")
+                else draft_schema.playbook_name
+            ),
             quality=quality,
             threshold=0.90,
             passed=quality >= 0.90 and cfo_audit.passed,
             remediation_loops=0,
-            blocking_issues=tuple(
-                [] if cfo_audit.passed else ["cfo_audit_failed"]
-            ),
+            blocking_issues=tuple([] if cfo_audit.passed else ["cfo_audit_failed"]),
         ).to_dict()
 
         draft_id = f"DRAFT-{uuid.uuid4().hex[:10].upper()}"
@@ -693,9 +681,7 @@ class CharterSynthesizer:
 
     def list_pending(self) -> List[CharterDraft]:
         return [
-            d
-            for d in self.drafts.values()
-            if d.status == CharterDraftStatus.PENDING_COACH_APPROVAL
+            d for d in self.drafts.values() if d.status == CharterDraftStatus.PENDING_COACH_APPROVAL
         ]
 
     def approve(
@@ -715,14 +701,10 @@ class CharterSynthesizer:
                 f"draft {draft_id} is {draft.status.value}, not PENDING_COACH_APPROVAL"
             )
         # Re-audit CFO at approval time (coach ceiling may have changed)
-        ceiling = int(
-            getattr(system, "token_budget", None) or self.coach_ceiling
-        )
+        ceiling = int(getattr(system, "token_budget", None) or self.coach_ceiling)
         _, audit = audit_cfo_ceiling(draft.charter, coach_ceiling=ceiling)
         if not audit.passed:
-            raise PlaybookCompileError(
-                f"approval blocked by CFO audit: {audit.findings}"
-            )
+            raise PlaybookCompileError(f"approval blocked by CFO audit: {audit.findings}")
 
         draft.status = CharterDraftStatus.APPROVED
         draft.approved_at = time.time()
@@ -732,13 +714,9 @@ class CharterSynthesizer:
 
         load_meta: Optional[Dict[str, Any]] = None
         if auto_load and system is not None and hasattr(system, "load_playbook"):
-            load_meta = system.load_playbook(
-                draft.yaml_text, source_path=f"synth:{draft.draft_id}"
-            )
+            load_meta = system.load_playbook(draft.yaml_text, source_path=f"synth:{draft.draft_id}")
             # Bind pending clearance on boss
-            if hasattr(system, "boss") and hasattr(
-                system.boss, "clear_pending_charter"
-            ):
+            if hasattr(system, "boss") and hasattr(system.boss, "clear_pending_charter"):
                 system.boss.clear_pending_charter(draft.draft_id)
 
         return {
@@ -777,9 +755,7 @@ class CharterSynthesizer:
             "rejected_at": draft.rejected_at,
         }
 
-    def mark_executed(
-        self, draft_id: str, result: Mapping[str, Any]
-    ) -> None:
+    def mark_executed(self, draft_id: str, result: Mapping[str, Any]) -> None:
         draft = self.drafts.get(draft_id)
         if draft is None:
             return
@@ -817,8 +793,7 @@ class CharterSynthesizer:
             prompt_tweak="prefer schema-locked units; dry-run actions",
             quality=0.93,
             token_cost=sum(
-                _UNIT_LIBRARY.get(k, {}).get("tokens", 500)
-                for k in ("inventory", "validate")
+                _UNIT_LIBRARY.get(k, {}).get("tokens", 500) for k in ("inventory", "validate")
             ),
             tags=tuple(sorted(kws)[:8]),
         )
@@ -863,9 +838,7 @@ class CharterSynthesizer:
 
     def stats(self) -> Dict[str, Any]:
         pending = sum(
-            1
-            for d in self.drafts.values()
-            if d.status == CharterDraftStatus.PENDING_COACH_APPROVAL
+            1 for d in self.drafts.values() if d.status == CharterDraftStatus.PENDING_COACH_APPROVAL
         )
         return {
             "version": "2.1.0",

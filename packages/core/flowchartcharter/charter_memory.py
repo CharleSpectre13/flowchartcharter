@@ -19,9 +19,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .knowledge_graph import KnowledgeGraph
 
-TITLE_RE = re.compile(
-    r"\b([A-Z][A-Za-z0-9]+(?:[ \t]+[A-Z][A-Za-z0-9]+){0,4})\b"
-)
+TITLE_RE = re.compile(r"\b([A-Z][A-Za-z0-9]+(?:[ \t]+[A-Z][A-Za-z0-9]+){0,4})\b")
 REL_PATTERNS: Tuple[Tuple[str, str], ...] = (
     (r"(.+?)\s+(?:is|are)\s+(?:an?\s+|the\s+)?(.+)", "is_a"),
     (r"(.+?)\s+uses\s+(.+)", "uses"),
@@ -200,7 +198,7 @@ def extract_triples(
                     }
                 )
         for i, a in enumerate(found):
-            for b in found[i + 1:]:
+            for b in found[i + 1 :]:
                 relations.append(
                     {
                         "src": a,
@@ -278,9 +276,7 @@ def ingest_text(
         unit.text, source_id=unit.source_id, implementor_role=implementor_role
     )
     ents = kg.data.get("entities") or []
-    existing = [
-        str(e.get("id")) for e in ents if isinstance(e, dict)
-    ]
+    existing = [str(e.get("id")) for e in ents if isinstance(e, dict)]
     verdict = verify_extraction(
         proposed,
         existing_ids=existing,
@@ -328,9 +324,7 @@ def run_reindex_loop(
                 auditor_role=auditor_role,
             )
         )
-    added = sum(
-        int((r.get("merge") or {}).get("added") or 0) for r in receipts
-    )
+    added = sum(int((r.get("merge") or {}).get("added") or 0) for r in receipts)
     return {
         "ok": any(r.get("ok") for r in receipts) or not receipts,
         "docs": len(receipts),
@@ -352,10 +346,7 @@ def bind_episode(
 ) -> Dict[str, Any]:
     """One charter run → one TextUnit. Extractor ≠ verifier."""
     steps = " → ".join(list(path or [])[:8]) or "path_A"
-    text = (
-        f"Charter {goal}. Path {steps}. "
-        f"Quality {float(quality):.2f}. Trust {bool(trust)}."
-    )
+    text = f"Charter {goal}. Path {steps}. " f"Quality {float(quality):.2f}. Trust {bool(trust)}."
     sid = source_id or f"episode:{stable_id(goal)[:32]}"
     out = ingest_text(
         kg,

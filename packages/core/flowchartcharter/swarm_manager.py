@@ -31,7 +31,6 @@ from typing import (
 
 from pydantic import BaseModel, Field
 
-
 # ---------------------------------------------------------------------------
 # Contracts
 # ---------------------------------------------------------------------------
@@ -435,16 +434,12 @@ class SwarmManager:
         failed = sum(1 for r in results if not r.ok and r.error != "cfo_ceiling_exhausted")
         # skipped already counted in failed-or-skip; keep separate field
         failed = sum(
-            1
-            for r in results
-            if (not r.ok) and r.error not in (None, "cfo_ceiling_exhausted")
+            1 for r in results if (not r.ok) and r.error not in (None, "cfo_ceiling_exhausted")
         )
         tokens = ledger.spent
         under = tokens <= ledger.ceiling
         ok_qualities = [r.quality for r in results if r.ok]
-        quality = (
-            sum(ok_qualities) / len(ok_qualities) if ok_qualities else 0.0
-        )
+        quality = sum(ok_qualities) / len(ok_qualities) if ok_qualities else 0.0
         # success ratio softens quality if many failures
         if results:
             ratio = succeeded / max(1, len(results))
@@ -514,9 +509,7 @@ class SwarmManager:
             "swarms_run": self.swarms_run,
             "cfo_ceiling": self.cfo_ceiling,
             "max_workers": self.max_workers,
-            "last_swarm_id": (
-                self.last_report.swarm_id if self.last_report else None
-            ),
+            "last_swarm_id": (self.last_report.swarm_id if self.last_report else None),
             "history_tail": list(self._history[-5:]),
         }
 
@@ -544,11 +537,7 @@ class SwarmManager:
                 "status": (
                     "SUCCESS"
                     if r.ok
-                    else (
-                        "SKIPPED_BUDGET"
-                        if r.error == "cfo_ceiling_exhausted"
-                        else "FAILED"
-                    )
+                    else ("SKIPPED_BUDGET" if r.error == "cfo_ceiling_exhausted" else "FAILED")
                 ),
                 "tokens": r.tokens,
                 "error": r.error,

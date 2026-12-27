@@ -13,6 +13,8 @@ os.environ["FCC_DASHBOARD_DIR"] = str(ROOT / "dashboard")
 os.environ["FCC_LIBRARY_DIR"] = str(ROOT / "library")
 os.environ["FCC_LLM_PROVIDER"] = "mock"
 os.environ["FCC_LIVE_WIRE"] = "1"
+ADMIN_KEY = "test-admin-key"
+ADMIN_HEADERS = {"X-API-Key": ADMIN_KEY}
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -72,6 +74,8 @@ def test_enterprise_library_yaml() -> None:
 
 
 def test_library_api_and_load() -> None:
+    os.environ["FCC_ADMIN_KEY"] = ADMIN_KEY
+    os.environ["FCC_ADMIN_OPEN"] = "0"
     app = create_app()
     with TestClient(app) as client:
         listing = client.get("/library")
@@ -92,6 +96,7 @@ def test_library_api_and_load() -> None:
                     "application/yaml",
                 )
             },
+            headers=ADMIN_HEADERS,
         )
         assert up.status_code == 200, up.text
         assert up.json()["playbook_name"] == "SecOps Vulnerability Audit"
@@ -99,6 +104,7 @@ def test_library_api_and_load() -> None:
         run = client.post(
             "/system/execute-compiled",
             json={"workload": "Weekly vuln sweep"},
+            headers=ADMIN_HEADERS,
         )
         assert run.status_code == 200, run.text
         assert run.json()["units_total"] >= 3
@@ -140,10 +146,16 @@ def test_phase5_simulation_sandbox() -> None:
     eow = box.system.run_end_of_week_protocol(force=True)
     trust_rate = sum(1 for r in results if r.get("trust")) / len(results)
     mean_q = sum(float(r.get("quality") or 0) for r in results) / len(results)
-    assert mean_q >= 0.7
+    # Mock provider runs are simulated: they may complete units, but they
+    # cannot earn real quality or Coach Trust.
+    assert all(r.get("simulated") is True for r in results)
+    assert mean_q == 0.0
+    assert trust_rate == 0.0
     assert all(r.get("units_ok", 0) >= 1 for r in results)
     print(
         "OK phase5 sandbox",
+        "simulated",
+        True,
         "trust_rate",
         round(trust_rate, 2),
         "mean_q",

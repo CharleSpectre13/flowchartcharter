@@ -13,6 +13,10 @@
 export FCC_ADMIN_KEY="replace-with-long-random-secret"
 export FCC_STATE_PATH="/app/data/system_state.json"   # optional override
 export FCC_DATA_DIR="/app/data"
+# If FCC_ADMIN_KEY is unset, boot writes an ephemeral key to
+# $FCC_DATA_DIR/fcc_admin_key (mode 0600) and never prints the secret.
+# Override the file path with FCC_ADMIN_KEY_FILE.
+# Default CORS allows localhost origins only; override with FCC_CORS_ORIGINS.
 # Local demos only (never production):
 # export FCC_ADMIN_OPEN=1
 ```

@@ -128,11 +128,7 @@ class RetrievalPort:
         stale = []
         try:
             invalid = self.kg.invalid_unit_ids()
-            stale = [
-                h
-                for h in result.hits
-                if h.source in invalid or h.id in invalid
-            ]
+            stale = [h for h in result.hits if h.source in invalid or h.id in invalid]
         except Exception:  # noqa: BLE001
             stale = []
         if stale:
@@ -293,9 +289,7 @@ class RetrievalPort:
                 RetrievalHit(
                     id=mid,
                     title="muscle_memory",
-                    snippet="|".join(
-                        list(getattr(hit, "successful_flow_path", []) or [])
-                    ),
+                    snippet="|".join(list(getattr(hit, "successful_flow_path", []) or [])),
                     score=float(getattr(hit, "similarity", 0.9) or 0.9),
                     source=f"muscle:{mid}",
                 )
@@ -309,9 +303,7 @@ class RetrievalPort:
             reason="vector/muscle first; GraphRAG not invoked on SIMPLE",
         )
 
-    def _kg_local(
-        self, query: str, budget: int, seed_entity: Optional[str]
-    ) -> RetrievalResult:
+    def _kg_local(self, query: str, budget: int, seed_entity: Optional[str]) -> RetrievalResult:
         seed = seed_entity or _guess_entity(self.kg, query)
         pack = self.kg.local_search(seed, hops=2) if seed else {}
         hits = _hits_from_pack(pack)
@@ -408,13 +400,9 @@ class RetrievalPort:
             rebuild=False,
         )
 
-    def _graphrag_http(
-        self, query: str, mode: str, budget: int
-    ) -> RetrievalResult:
+    def _graphrag_http(self, query: str, mode: str, budget: int) -> RetrievalResult:
         url = f"{self.graphrag_endpoint}/query"
-        body = json.dumps(
-            {"query": query, "mode": mode, "token_budget": budget}
-        ).encode("utf-8")
+        body = json.dumps({"query": query, "mode": mode, "token_budget": budget}).encode("utf-8")
         req = urllib.request.Request(
             url,
             data=body,
@@ -442,12 +430,8 @@ class RetrievalPort:
                 hits.append(
                     RetrievalHit(
                         id=str(raw.get("id") or ""),
-                        title=str(
-                            raw.get("title") or raw.get("community") or ""
-                        ),
-                        snippet=str(
-                            raw.get("text") or raw.get("snippet") or ""
-                        )[:400],
+                        title=str(raw.get("title") or raw.get("community") or ""),
+                        snippet=str(raw.get("text") or raw.get("snippet") or "")[:400],
                         score=float(raw.get("score") or 0.0),
                         source="graphrag_http",
                     )
@@ -523,9 +507,7 @@ def _hits_from_pack(pack: Dict[str, Any]) -> List[RetrievalHit]:
                         or item.get("summary")
                         or ""
                     )[:400],
-                    score=float(
-                        item.get("importance") or item.get("score") or 0.5
-                    ),
+                    score=float(item.get("importance") or item.get("score") or 0.5),
                     source=source,
                 )
             )

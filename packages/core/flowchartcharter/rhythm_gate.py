@@ -107,9 +107,7 @@ def collect_evidence(
     action = _as_mapping(result.get("action"))
     status = str(result.get("status") or "")
     err = str(result.get("error") or action.get("error") or "")
-    halted = bool(result.get("halted")) or status == "HALTED" or (
-        "kill_switch" in err
-    )
+    halted = bool(result.get("halted")) or status == "HALTED" or ("kill_switch" in err)
     blocked = bool(result.get("blocked")) or status.startswith("BLOCKED")
     if halted:
         blocked = True
@@ -133,9 +131,7 @@ def collect_evidence(
     )
     if any("secret_leak" in x or "REDACTED_LEAK" in x for x in leak_bits):
         secrets_clean = False
-    budget_ok = not bool(
-        result.get("budget_halt") or err == "tenant_cfo_ceiling"
-    )
+    budget_ok = not bool(result.get("budget_halt") or err == "tenant_cfo_ceiling")
     impl = (implementor_role or "").lower()
     aud = (auditor_role or "Audit Manager").lower()
     maker_ok = True

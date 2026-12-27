@@ -215,9 +215,7 @@ class FlowChartCharterSystem:
     def issue_stranger_receipt(self, *, prev_hash: str = "") -> Dict[str, Any]:
         from .stranger_receipt import issue_receipt
 
-        prev = prev_hash or str(
-            (getattr(self, "last_receipt", None) or {}).get("hash") or ""
-        )
+        prev = prev_hash or str((getattr(self, "last_receipt", None) or {}).get("hash") or "")
         rec = issue_receipt(self, prev_hash=prev)
         self.last_receipt = rec
         return rec
@@ -371,14 +369,10 @@ class FlowChartCharterSystem:
         force_zero_shot: bool = False,
     ) -> Dict[str, Any]:
         """ST-01..ST-06 + Living Playbook ascension + Muscle-Memory."""
-        if force_quality is not None and os.environ.get(
-            "FCC_ALLOW_FORCE_QUALITY", "0"
-        ) != "1":
+        if force_quality is not None and os.environ.get("FCC_ALLOW_FORCE_QUALITY", "0") != "1":
             from .rhythm_gate import ForceQualityForbidden
 
-            raise ForceQualityForbidden(
-                "earned rhythm: force_quality is banned"
-            )
+            raise ForceQualityForbidden("earned rhythm: force_quality is banned")
         if not self.harness.kill.armed:
             return self._halted_charter_snap(workload_name)
 
@@ -622,15 +616,8 @@ class FlowChartCharterSystem:
             if schema_results
             else 1.0
         )
-        schema_ok = (
-            all(s.get("passed", True) for s in schema_results)
-            if schema_results
-            else True
-        )
-        claimed = (
-            force_quality if force_quality is not None
-            else self._audit_quality(collected)
-        )
+        schema_ok = all(s.get("passed", True) for s in schema_results) if schema_results else True
+        claimed = force_quality if force_quality is not None else self._audit_quality(collected)
         ev_payload = {
             "ok": bool(schema_ok),
             "blocked": not bool(schema_ok),
@@ -712,7 +699,18 @@ class FlowChartCharterSystem:
         )
         self.blackboard.post_vector(budget_vec)
 
-        trust = audit.passed and quality >= 0.90
+        from .llm_providers import provider_is_simulated
+
+        provider = None
+        bridge = getattr(self.llm_client, "bridge", None)
+        config = getattr(bridge, "config", None)
+        if config is not None:
+            provider = getattr(config, "provider", None)
+        simulated = provider_is_simulated(provider)
+        if simulated:
+            # Mock synthesis is a demo path: never earn real quality or trust.
+            quality = 0.0
+        trust = (not simulated) and audit.passed and quality >= 0.90
         gov = self.executives.board.review_hand_off(workload_name, trust=trust, quality=quality)
         self.blackboard.post_vector(gov)
         charter.state.trust_signal = gov.approve_hand_off
@@ -731,7 +729,7 @@ class FlowChartCharterSystem:
                 if isinstance(v, dict) and v.get("chosen_path"):
                     flow_path_used.append(str(v["chosen_path"]))
 
-        if trust and quality >= 0.90:
+        if (not simulated) and trust and quality >= 0.90:
             self.muscle_db.commit_memory(
                 ExecutionMemoryRecord(
                     memory_id=f"MEM-{workload_name[:12].replace(' ', '')}",
@@ -767,6 +765,7 @@ class FlowChartCharterSystem:
         snap: Dict[str, Any] = {
             "workload": workload_name,
             "quality": quality,
+            "simulated": bool(simulated),
             "trust": gov.approve_hand_off,
             "remediation_loops": charter.state.remediation_loops,
             "assignments": assignments,
@@ -814,9 +813,7 @@ class FlowChartCharterSystem:
         if isinstance(payload, dict):
             q = str(payload.get("query") or payload.get("retrieve") or "")
         if q:
-            hit = self.harness.retrieve(
-                q, mode=str(payload.get("mode") or "simple")
-            )
+            hit = self.harness.retrieve(q, mode=str(payload.get("mode") or "simple"))
             snap["retrieval"] = hit.to_dict()
         from .charter_memory import bind_episode
 
@@ -1065,9 +1062,7 @@ class FlowChartCharterSystem:
             pass
         return snap
 
-    def reject_charter(
-        self, draft_id: str, *, reason: str = "coach_rejected"
-    ) -> Dict[str, Any]:
+    def reject_charter(self, draft_id: str, *, reason: str = "coach_rejected") -> Dict[str, Any]:
         result = self.synthesizer.reject(draft_id, reason=reason, system=self)
         self.checkpointer.append(
             {"event": "charter_reject", "draft_id": draft_id, "reason": reason}
@@ -1245,7 +1240,6 @@ class FlowChartCharterSystem:
                 1
                 for a in self.roster
                 if not isinstance(a, BossAgent)
-                and a.status
-                in (AgentStatus.ACTIVE, AgentStatus.PROMOTED, AgentStatus.PHANTOM)
+                and a.status in (AgentStatus.ACTIVE, AgentStatus.PROMOTED, AgentStatus.PHANTOM)
             ),
         }

@@ -82,12 +82,19 @@ def list_providers() -> List[ProviderInfo]:
     """Enumerate providers. live uses the Port key resolver (no lying flags)."""
     specs = [
         ("mock", "", "", DEFAULT_MODELS["mock"]),
-        ("openai", PROVIDER_SPECIFIC_ENV["openai"], DEFAULT_BASE_URLS["openai"],
-         DEFAULT_MODELS["openai"]),
-        ("xai", PROVIDER_SPECIFIC_ENV["xai"], DEFAULT_BASE_URLS["xai"],
-         DEFAULT_MODELS["xai"]),
-        ("gemini", PROVIDER_SPECIFIC_ENV["gemini"], DEFAULT_BASE_URLS["gemini"],
-         DEFAULT_MODELS["gemini"]),
+        (
+            "openai",
+            PROVIDER_SPECIFIC_ENV["openai"],
+            DEFAULT_BASE_URLS["openai"],
+            DEFAULT_MODELS["openai"],
+        ),
+        ("xai", PROVIDER_SPECIFIC_ENV["xai"], DEFAULT_BASE_URLS["xai"], DEFAULT_MODELS["xai"]),
+        (
+            "gemini",
+            PROVIDER_SPECIFIC_ENV["gemini"],
+            DEFAULT_BASE_URLS["gemini"],
+            DEFAULT_MODELS["gemini"],
+        ),
     ]
     out: List[ProviderInfo] = []
     for name, env_key, base, model in specs:
@@ -109,6 +116,12 @@ def list_providers() -> List[ProviderInfo]:
 
 def active_provider_name() -> str:
     return os.environ.get("FCC_LLM_PROVIDER", "mock").lower()
+
+
+def provider_is_simulated(provider: Optional[str] = None) -> bool:
+    """True when the mouth is the offline mock synthesizer, not a live model."""
+    name = (provider or active_provider_name() or "mock").strip().lower()
+    return name in {"", "mock", "none"}
 
 
 def run_golden_evals(
@@ -157,9 +170,7 @@ def run_golden_evals(
                 if missing:
                     errors.append(f"missing_keys:{missing}")
                 if quality < task.min_quality:
-                    errors.append(
-                        f"quality {quality:.3f} < min {task.min_quality}"
-                    )
+                    errors.append(f"quality {quality:.3f} < min {task.min_quality}")
             else:
                 errors.append("no_output")
             if not resp.ok:

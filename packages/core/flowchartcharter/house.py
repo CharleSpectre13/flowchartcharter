@@ -202,6 +202,7 @@ def first_day(system: Any) -> Dict[str, Any]:
         "seed": seed,
         "quality": result.get("quality"),
         "trust": result.get("trust"),
+        "simulated": bool(result.get("simulated")),
         "halted": bool(result.get("halted")),
         "shelves": shelves(system),
         "receipt": receipt,
@@ -209,7 +210,11 @@ def first_day(system: Any) -> Dict[str, Any]:
     }
 
 
-def verify_receipt_path(path: str) -> Dict[str, Any]:
+def verify_receipt_path(
+    path: str,
+    *,
+    trusted_key: Optional[str] = None,
+) -> Dict[str, Any]:
     from .house_sign import verify_sig
     from .stranger_receipt import verify_chain, verify_receipt
 
@@ -236,13 +241,18 @@ def verify_receipt_path(path: str) -> Dict[str, Any]:
             "n": 0,
         }
     hash_ok = verify_chain(recs) if len(recs) > 1 else verify_receipt(recs[0])
-    sig = verify_sig(recs[-1]) if recs else "sig_absent"
+    sig = verify_sig(recs[-1], trusted_public_key=trusted_key) if recs else "sig_absent"
+    sig_ok = sig == "sig_ok"
+    sig_absent = sig == "sig_absent"
+    # Signed receipts must verify against a pinned key. Unsigned hash-only
+    # receipts remain checkable offline.
+    ok = bool(hash_ok) and (sig_ok or sig_absent)
     return {
-        "ok": bool(hash_ok),
+        "ok": ok,
         "hash_ok": bool(hash_ok),
         "sig": sig,
-        "sig_ok": sig == "sig_ok",
-        "sig_absent": sig == "sig_absent",
+        "sig_ok": sig_ok,
+        "sig_absent": sig_absent,
         "n": len(recs),
     }
 

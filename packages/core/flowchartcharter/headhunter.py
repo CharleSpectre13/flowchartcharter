@@ -60,9 +60,7 @@ class SandboxTalentResult(BaseModel):
 class HeadhunterDecision(BaseModel):
     """GM outcome after a TPC fire event."""
 
-    decision_id: str = Field(
-        default_factory=lambda: f"HH-{uuid.uuid4().hex[:10].upper()}"
-    )
+    decision_id: str = Field(default_factory=lambda: f"HH-{uuid.uuid4().hex[:10].upper()}")
     fired_agent: str
     fired_role: str = ""
     muscle_absorbed: bool = False
@@ -135,9 +133,7 @@ class HeadhunterProtocol:
 
         temp = min(
             self.max_temperature,
-            self.base_temperature
-            + 0.12 * generation_index
-            + self._rng.uniform(0, 0.08),
+            self.base_temperature + 0.12 * generation_index + self._rng.uniform(0, 0.08),
         )
         risk = min(0.75, 0.35 + 0.08 * generation_index)
         gen = generation_index + 1
@@ -156,8 +152,7 @@ class HeadhunterProtocol:
             "5. Never exceed per-task CFO token allotment.\n"
         )
         tweak = (
-            f"gen={gen}; temp={temp:.2f}; strict_schema=1; "
-            f"replaces={fired.name}; fear_active=1"
+            f"gen={gen}; temp={temp:.2f}; strict_schema=1; " f"replaces={fired.name}; fear_active=1"
         )
         return TalentProfile(
             name=name,
@@ -187,9 +182,7 @@ class HeadhunterProtocol:
             jitter = ((seed % 50) / 100.0 - 0.25) * (0.06 + 0.05 * profile.temperature)
             q = max(0.0, min(1.0, base_q + jitter))
             fail_roll = (seed % 1000) / 1000.0
-            fail_chance = (
-                0.02 + 0.10 * profile.generation_index + 0.05 * profile.generation_risk
-            )
+            fail_chance = 0.02 + 0.10 * profile.generation_index + 0.05 * profile.generation_risk
             trial_tokens = 55 + (seed % 35)
             tokens += trial_tokens
             if fail_roll < fail_chance and profile.generation_index > 0:
@@ -238,9 +231,7 @@ class HeadhunterProtocol:
         agent.headhunter_temperature = profile.temperature  # type: ignore[attr-defined]
         agent.headhunter_tweak = profile.prompt_tweak  # type: ignore[attr-defined]
         if profile.system_instructions:
-            agent.playbook_constraints = list(agent.playbook_constraints) + [
-                profile.prompt_tweak
-            ]
+            agent.playbook_constraints = list(agent.playbook_constraints) + [profile.prompt_tweak]
         if hasattr(agent, "refresh_survival_prompt"):
             agent.refresh_survival_prompt()
         return agent
@@ -262,9 +253,7 @@ class HeadhunterProtocol:
             fired_role=fired.role,
         )
 
-        if not force and self.can_muscle_absorb(
-            role=fired.role, capabilities=caps, muscle=muscle
-        ):
+        if not force and self.can_muscle_absorb(role=fired.role, capabilities=caps, muscle=muscle):
             decision.muscle_absorbed = True
             decision.reason = "muscle_memory_absorbed_load"
             decision.rhythm_audit = self._audit(
@@ -289,10 +278,7 @@ class HeadhunterProtocol:
                 break
             self.sandbox_rejects += 1
             if not self.quiet:
-                print(
-                    f"[Headhunter] sandbox reject {profile.profile_id}: "
-                    f"{last_sandbox.notes}"
-                )
+                print(f"[Headhunter] sandbox reject {profile.profile_id}: " f"{last_sandbox.notes}")
 
         decision.profile = profile
         decision.sandbox = last_sandbox
@@ -357,9 +343,7 @@ class HeadhunterProtocol:
             "absorbed_count": self.absorbed_count,
             "sandbox_rejects": self.sandbox_rejects,
             "decisions": len(self.decisions),
-            "last_decision": (
-                self.decisions[-1].model_dump() if self.decisions else None
-            ),
+            "last_decision": (self.decisions[-1].model_dump() if self.decisions else None),
         }
 
 

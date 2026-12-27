@@ -372,9 +372,7 @@ def compile_playbook(
 
             key = str(action_type)
             if key not in ACTION_REGISTRY and key.lower() not in ACTION_REGISTRY:
-                raise PlaybookCompileError(
-                    f"Unknown ActionUnit type {action_type!r} on unit {uid}"
-                )
+                raise PlaybookCompileError(f"Unknown ActionUnit type {action_type!r} on unit {uid}")
 
         units.append(
             CompiledFlowUnit(
@@ -718,19 +716,26 @@ def execute_playbook_unit_live(
                     synthetic[field_name] = f"generated:{field_name}"
             payload["output_payload"] = synthetic
             payload["schema_ok"] = True
+            payload["simulated"] = True
     else:
         payload = {"result": "fail", "quality": 0.0, "tokens": 0}
+
+    simulated = bool(resp.mock or payload.get("simulated"))
+    if simulated:
+        payload["simulated"] = True
+        payload["quality"] = 0.0
 
     gate = enforce_unit_schema(playbook, unit.id, payload, agent=agent)
 
     # Record metrics with expected tokens/latency from Charterfile
     if resp.output is not None:
         tokens = resp.output.tokens
+        earned = 0.0 if simulated else (resp.output.quality if gate["valid"] else 0.4)
         agent.history.append(
             ExecutionMetrics(
                 token_cost=tokens,
                 execution_time=max(0.001, unit.expected_latency_ms / 1000.0),
-                quality_score=resp.output.quality if gate["valid"] else 0.4,
+                quality_score=earned,
                 synergy_score=1.0 if gate["valid"] else 0.5,
                 expected_token_cost=unit.expected_tokens,
                 expected_time=unit.expected_latency_ms / 1000.0,
@@ -743,6 +748,7 @@ def execute_playbook_unit_live(
         "role": unit.assigned_role,
         "live_wire": True,
         "mock": resp.mock,
+        "simulated": simulated,
         "gate": gate,
         "latency_ms": resp.latency_ms,
         "generation": resp.generation,
@@ -794,9 +800,7 @@ def execute_playbook_swarm_unit(
             expected_time=unit.expected_latency_ms / 1000.0,
         )
     )
-    findings = [
-        f"issue:{r.item_id}" for r in report.results if not r.ok
-    ] or ["clean:no_critical"]
+    findings = [f"issue:{r.item_id}" for r in report.results if not r.ok] or ["clean:no_critical"]
     data = {
         "files": [str(f) for f in files],
         "findings": findings,
@@ -1091,6 +1095,17 @@ def run_compiled_playbook(
         quality = (quality + sum(action_q) / len(action_q)) / 2.0
     all_ok = all(r.get("ok") for r in results) if results else False
     rhythm_pass = all(a.get("passed") for a in rhythm_audits) if rhythm_audits else False
+    from .llm_providers import provider_is_simulated
+
+    provider = None
+    client = getattr(system, "llm_client", None)
+    bridge = getattr(client, "bridge", None)
+    config = getattr(bridge, "config", None)
+    if config is not None:
+        provider = getattr(config, "provider", None)
+    simulated = provider_is_simulated(provider) or any(bool(r.get("simulated")) for r in results)
+    if simulated:
+        quality = 0.0
 
     # Observability counters
     try:
@@ -1113,7 +1128,8 @@ def run_compiled_playbook(
         "rhythm_audits": rhythm_audits,
         "rhythm_all_passed": rhythm_pass,
         "quality": quality,
-        "trust": all_ok and quality >= 0.90 and rhythm_pass,
+        "simulated": bool(simulated),
+        "trust": (not simulated) and all_ok and quality >= 0.90 and rhythm_pass,
         "token_spend": system.token_spend,
         "token_budget": system.token_budget,
         "units_ok": sum(1 for r in results if r.get("ok")),

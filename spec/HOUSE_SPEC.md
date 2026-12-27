@@ -11,4 +11,4 @@ People work on day one. Grok stays a tool. No key required. GraphRAG not claimed
 | GraphRAG | Off unless HTTP | never claimed here |
 
 ## Commands
-`fcc first-day` · `fcc remember "..."` · `fcc ask "..."` · `fcc verify-receipt file.json`
+`fcc first-day` · `fcc remember "..."` · `fcc ask "..."` · `fcc verify-receipt file.json --key house.pub`

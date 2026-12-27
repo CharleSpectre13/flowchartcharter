@@ -51,9 +51,11 @@ def run_live_goldens(
         os.environ["FCC_LLM_PROVIDER"] = provider if ready["live"] else "mock"
         try:
             client = LLMExecutionClient(
-                config=LLMBridgeConfig.from_env()
-                if ready["live"]
-                else LLMBridgeConfig(provider="mock")
+                config=(
+                    LLMBridgeConfig.from_env()
+                    if ready["live"]
+                    else LLMBridgeConfig(provider="mock")
+                )
             )
         finally:
             if prev is None:
@@ -89,7 +91,6 @@ def run_live_goldens(
             halt_reason = "cfo_ceiling"
             break
         remaining = cfo_ceiling - billed
-        gen = generation_params_for_risk(0.15)
         req = LLMExecutionRequest(
             workload=task.workload,
             path="path_A",
@@ -134,8 +135,7 @@ def run_live_goldens(
         "version": "2.3.0",
         "gate": "live_inference",
         "live": live,
-        "reason": halt_reason
-        or ("live_ok" if live else "port_not_live_mock_contract"),
+        "reason": halt_reason or ("live_ok" if live else "port_not_live_mock_contract"),
         "halted": halted,
         "cfo_ceiling": cfo_ceiling,
         "billed_tokens": billed,

@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
+from typing import Any, Dict, List, Mapping, Optional
 
 # Keys (substring match, case-insensitive)
 SENSITIVE_KEY_FRAGMENTS = (
@@ -28,6 +28,29 @@ SENSITIVE_KEY_FRAGMENTS = (
     "fcc_github",
     "fcc_slack",
     "fcc_admin",
+)
+
+# Numeric accounting / budget fields whose names contain "token" but are not secrets.
+ACCOUNTING_KEY_ALLOWLIST = frozenset(
+    {
+        "token_spend",
+        "token_budget",
+        "token_cost",
+        "token_ceiling",
+        "tokens",
+        "expected_tokens",
+        "expected_token_cost",
+        "avg_actual_tokens",
+        "avg_expected_tokens",
+        "token_bloat",
+        "token_efficiency",
+        "estimated_token_budget",
+        "token_budget_band",
+        "prompt_tokens",
+        "completion_tokens",
+        "total_tokens",
+        "billed_tokens",
+    }
 )
 
 # Value patterns (GitHub PAT, Slack bot, Bearer, Slack webhook URL)
@@ -55,7 +78,9 @@ class SecretScrubber:
             out: Dict[str, Any] = {}
             for k, v in data.items():
                 key_l = str(k).lower()
-                if any(sk in key_l for sk in cls.SENSITIVE_KEYS):
+                if key_l in ACCOUNTING_KEY_ALLOWLIST:
+                    out[str(k)] = cls.scrub(v)
+                elif any(sk in key_l for sk in cls.SENSITIVE_KEYS):
                     out[str(k)] = REDACTED_KEY
                 else:
                     out[str(k)] = cls.scrub(v)

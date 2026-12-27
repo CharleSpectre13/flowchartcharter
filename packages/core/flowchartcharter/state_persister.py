@@ -15,10 +15,36 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-DEFAULT_STATE_PATH = os.environ.get(
-    "FCC_STATE_PATH",
-    str(Path(os.environ.get("FCC_DATA_DIR", "data")) / "system_state.json"),
-)
+
+def current_state_path() -> str:
+    """Resolve the snapshot path from the live environment."""
+    return os.environ.get(
+        "FCC_STATE_PATH",
+        str(Path(os.environ.get("FCC_DATA_DIR", "data")) / "system_state.json"),
+    )
+
+
+DEFAULT_STATE_PATH = current_state_path()
+
+
+def _as_int(value: Any, default: int = 0) -> int:
+    """Coerce persisted counters; ignore vault redaction strings."""
+    if value is None or value == "":
+        return default
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, (int, float)):
+        return int(value)
+    text = str(value).strip()
+    if not text or text.startswith("REDACTED"):
+        return default
+    try:
+        return int(text)
+    except (TypeError, ValueError):
+        try:
+            return int(float(text))
+        except (TypeError, ValueError):
+            return default
 
 
 class StatePersister:
@@ -241,9 +267,11 @@ class StatePersister:
             "version": data.get("version"),
         }
 
-        system.token_spend = int(data.get("token_spend") or 0)
-        if data.get("token_budget"):
-            system.token_budget = int(data["token_budget"])
+        system.token_spend = _as_int(data.get("token_spend"), 0)
+        if data.get("token_budget") not in (None, ""):
+            restored_budget = _as_int(data.get("token_budget"), 0)
+            if restored_budget:
+                system.token_budget = restored_budget
         system.active_playbook_id = data.get("active_playbook_id")
         system.playbook_flow_path = list(data.get("playbook_flow_path") or [])
         system.playbook_routing = dict(data.get("playbook_routing") or {})
@@ -272,8 +300,8 @@ class StatePersister:
                     role=str(row.get("role") or ""),
                     fitness=float(row.get("fitness") or 0.0),
                     quality=float(row.get("quality") or 0.0),
-                    token_spend=int(row.get("token_spend") or 0),
-                    expected_tokens=int(row.get("expected_tokens") or 0),
+                    token_spend=_as_int(row.get("token_spend"), 0),
+                    expected_tokens=_as_int(row.get("expected_tokens"), 0),
                     latency=float(row.get("latency") or 0.0),
                     expected_latency=float(row.get("expected_latency") or 0.0),
                     schema_errors=int(row.get("schema_errors") or 0),
@@ -316,7 +344,7 @@ class StatePersister:
                             entanglement_score=float(row.get("entanglement_score") or 0.9),
                             prompt_tweak=str(row.get("prompt_tweak") or ""),
                             quality=float(row.get("quality") or 0.9),
-                            token_cost=int(row.get("token_cost") or 0),
+                            token_cost=_as_int(row.get("token_cost"), 0),
                             tags=tuple(row.get("tags") or ()),
                         )
                         # bypass quality gate on restore
@@ -324,8 +352,8 @@ class StatePersister:
                 except Exception:  # noqa: BLE001
                     continue
             stats = data.get("muscle_stats") or {}
-            mm.hits = int(stats.get("hits") or 0)
-            mm.misses = int(stats.get("misses") or 0)
+            mm.hits = _as_int(stats.get("hits"), 0)
+            mm.misses = _as_int(stats.get("misses"), 0)
             report["muscle_records"] = len(mm.storage)
 
         # Living playbook records (best-effort)
@@ -393,11 +421,11 @@ class StatePersister:
                 try:
                     agent.history.append(
                         ExecutionMetrics(
-                            token_cost=int(h.get("token_cost") or 0),
+                            token_cost=_as_int(h.get("token_cost"), 0),
                             execution_time=float(h.get("execution_time") or 0.001),
                             quality_score=float(h.get("quality_score") or 0.0),
                             synergy_score=float(h.get("synergy_score") or 1.0),
-                            expected_token_cost=int(h.get("expected_token_cost") or 0),
+                            expected_token_cost=_as_int(h.get("expected_token_cost"), 0),
                             expected_time=float(h.get("expected_time") or 0.001),
                         )
                     )
@@ -421,6 +449,7 @@ _PERSISTER: Optional[StatePersister] = None
 
 def get_persister(path: Optional[str] = None) -> StatePersister:
     global _PERSISTER
-    if _PERSISTER is None or (path and str(_PERSISTER.path) != str(path)):
-        _PERSISTER = StatePersister(path)
+    wanted = str(path or current_state_path())
+    if _PERSISTER is None or str(_PERSISTER.path) != wanted:
+        _PERSISTER = StatePersister(wanted)
     return _PERSISTER

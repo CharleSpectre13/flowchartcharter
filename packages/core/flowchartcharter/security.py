@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import secrets
+from pathlib import Path
 from typing import Optional
 
 from fastapi import HTTPException, Security
@@ -30,6 +31,25 @@ def admin_open_mode() -> bool:
     return os.environ.get("FCC_ADMIN_OPEN", "0") == "1"
 
 
+def admin_key_file_path() -> Path:
+    raw = (os.environ.get("FCC_ADMIN_KEY_FILE") or "").strip()
+    if raw:
+        return Path(raw).expanduser()
+    data_dir = Path(os.environ.get("FCC_DATA_DIR", "data"))
+    return data_dir / "fcc_admin_key"
+
+
+def _write_admin_key_file(key: str) -> str:
+    path = admin_key_file_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(key + "\n", encoding="utf-8")
+    try:
+        path.chmod(0o600)
+    except OSError:
+        pass
+    return str(path)
+
+
 def ensure_admin_key_on_boot() -> dict:
     """Boot policy: production must set key; open mode is explicit."""
     key = admin_key_configured()
@@ -37,15 +57,20 @@ def ensure_admin_key_on_boot() -> dict:
         return {"mode": "locked", "key_set": True, "key_fingerprint": key[:4] + "…"}
     if admin_open_mode():
         return {"mode": "open", "key_set": False, "warning": "FCC_ADMIN_OPEN=1"}
-    # Generate ephemeral key so production isn't wide open by accident
+    # Generate ephemeral key so production isn't wide open by accident.
+    # Never return or log the secret; persist it to a 0600 file instead.
     generated = secrets.token_urlsafe(24)
     os.environ["FCC_ADMIN_KEY"] = generated
+    key_file = _write_admin_key_file(generated)
     return {
         "mode": "locked_ephemeral",
         "key_set": True,
         "generated": True,
-        "key": generated,  # surfaced once at boot logs only
-        "warning": "FCC_ADMIN_KEY was unset — generated ephemeral key for this process",
+        "key_file": key_file,
+        "warning": (
+            "FCC_ADMIN_KEY was unset — generated ephemeral key written to "
+            f"{key_file} (mode 0600). Set FCC_ADMIN_KEY in production."
+        ),
     }
 
 

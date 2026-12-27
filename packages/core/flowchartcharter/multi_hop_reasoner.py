@@ -157,10 +157,7 @@ class MultiHopReasoner:
                 "entity": dst.get("title") or edge["dst"],
                 "relation": edge.get("type", "related"),
                 "evidence": edge.get("description")
-                or (
-                    f"{src.get('title', edge['src'])} → "
-                    f"{dst.get('title', edge['dst'])}"
-                ),
+                or (f"{src.get('title', edge['src'])} → " f"{dst.get('title', edge['dst'])}"),
                 "confidence_score": conf,
                 "hop_index": len(hops),
                 "source_id": edge.get("dst", ""),
@@ -235,9 +232,7 @@ class MultiHopReasoner:
                 f"No schema-valid hops for query={query!r}. "
                 "Charter requires evidence-backed relations."
             )
-        chain = " → ".join(
-            f"{h.entity}[{h.relation}@{h.confidence_score:.2f}]" for h in hops
-        )
+        chain = " → ".join(f"{h.entity}[{h.relation}@{h.confidence_score:.2f}]" for h in hops)
         evidence = "; ".join(h.evidence[:120] for h in hops[:4])
         return (
             f"Multi-hop answer for: {query}\n"

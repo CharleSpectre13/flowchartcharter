@@ -115,6 +115,10 @@ def test_system_integration():
     from flowchartcharter import FlowChartCharterSystem
 
     sys_ = FlowChartCharterSystem(seed=7)
+    # Seeded living-playbook / muscle hits skip quantum routing. Clear them
+    # so this integration test actually exercises collapse recording.
+    sys_.playbook.records.clear()
+    sys_.muscle_db.storage.clear()
     result = sys_.execute_charter("Quantum Integration Job")
     assert "quantum_paths" in result
     assert "quantum_summary" in result

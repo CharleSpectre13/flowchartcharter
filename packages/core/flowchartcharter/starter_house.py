@@ -41,6 +41,5 @@ def starter_seeded(kg: object) -> bool:
     data = getattr(kg, "data", {}) or {}
     units = data.get("text_units") or []
     return any(
-        isinstance(u, dict) and str(u.get("source_id") or "").startswith("house-")
-        for u in units
+        isinstance(u, dict) and str(u.get("source_id") or "").startswith("house-") for u in units
     )

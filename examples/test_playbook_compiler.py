@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import gc
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packages" / "core"))
+ADMIN_KEY = "test-admin-key"
+ADMIN_HEADERS = {"X-API-Key": ADMIN_KEY}
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -120,12 +123,15 @@ def test_invalid_charterfile() -> None:
 
 
 def test_api_load_playbook() -> None:
+    os.environ["FCC_ADMIN_KEY"] = ADMIN_KEY
+    os.environ["FCC_ADMIN_OPEN"] = "0"
     app = create_app()
     with TestClient(app) as client:
         with open(CHARTER, "rb") as fh:
             r = client.post(
                 "/system/load-playbook",
                 files={"file": ("legacy_auth_refactor.yaml", fh, "application/yaml")},
+                headers=ADMIN_HEADERS,
             )
         assert r.status_code == 200, r.text
         body = r.json()
@@ -137,13 +143,14 @@ def test_api_load_playbook() -> None:
         r2 = client.post(
             "/system/execute-compiled",
             json={"workload": "Run legacy auth refactor"},
+            headers=ADMIN_HEADERS,
         )
         assert r2.status_code == 200, r2.text
         out = r2.json()
         assert out["units_total"] == 2
         print("OK API execute-compiled", out["units_ok"], out.get("quality"))
 
-        r3 = client.get("/system/playbook")
+        r3 = client.get("/system/playbook", headers=ADMIN_HEADERS)
         assert r3.status_code == 200
         assert r3.json()["current"] is not None
         print("OK API get playbook")

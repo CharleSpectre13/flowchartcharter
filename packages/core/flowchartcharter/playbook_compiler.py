@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import gc
 import io
+import os
 import re
 import time
 import uuid
@@ -111,12 +112,15 @@ class CompiledFlowUnit:
     pydantic_model: Type[BaseModel]
     order: int = 0
     # v2.0 Hands of the Corporation
-    unit_kind: str = "flow"  # flow | action | swarm
+    unit_kind: str = "flow"  # flow | action | swarm | analytic
     action_type: Optional[str] = None
     action_config: Dict[str, Any] = field(default_factory=dict)
     swarm: bool = False
     swarm_max_workers: int = 8
     swarm_source_field: str = "files"
+    analytic_mode: str = ""
+    metric_contracts: List[Dict[str, Any]] = field(default_factory=list)
+    observations_path: str = ""
 
     def validate_output(self, payload: Any) -> Tuple[bool, Optional[BaseModel], List[str]]:
         """Run dynamic Pydantic guardrail on LLM / worker output."""
@@ -152,6 +156,9 @@ class CompiledFlowUnit:
             "swarm": self.swarm,
             "swarm_max_workers": self.swarm_max_workers,
             "swarm_source_field": self.swarm_source_field,
+            "analytic_mode": self.analytic_mode,
+            "metric_contracts": list(self.metric_contracts),
+            "observations_path": self.observations_path,
         }
 
 
@@ -319,10 +326,19 @@ def compile_playbook(
         action_type = item.get("action") or item.get("action_type") or item.get("action_unit")
         unit_kind_raw = str(item.get("unit_kind") or item.get("type") or "").lower()
         swarm_flag = bool(item.get("swarm") or unit_kind_raw == "swarm")
+        analytic_mode_raw = str(item.get("analytic_mode") or item.get("mode") or "").strip().lower()
+        analytic_flag = unit_kind_raw in {
+            "analytic",
+            "scoreboard",
+            "root_cause",
+            "root-cause",
+        } or bool(item.get("metric_contracts"))
         if action_type:
             unit_kind = "action"
         elif swarm_flag:
             unit_kind = "swarm"
+        elif analytic_flag:
+            unit_kind = "analytic"
         else:
             unit_kind = "flow"
 
@@ -358,6 +374,13 @@ def compile_playbook(
                 "failed": "int",
             }
 
+        if unit_kind == "analytic" and not schema:
+            schema = {
+                "status": "string",
+                "artifact": "string",
+                "simulated": "bool",
+            }
+
         schema_str = {str(k): str(v) for k, v in schema.items()}
         model = generate_pydantic_model(uid, schema_str)
         models[uid] = model
@@ -374,6 +397,22 @@ def compile_playbook(
             if key not in ACTION_REGISTRY and key.lower() not in ACTION_REGISTRY:
                 raise PlaybookCompileError(f"Unknown ActionUnit type {action_type!r} on unit {uid}")
 
+        contracts_raw = item.get("metric_contracts") or []
+        if contracts_raw and not isinstance(contracts_raw, list):
+            raise PlaybookCompileError(f"metric_contracts for {uid} must be a list")
+        if unit_kind == "analytic":
+            from .analytic_ai import MetricContractError, validate_metric_contract
+
+            try:
+                for row in contracts_raw:
+                    validate_metric_contract(row)
+            except MetricContractError as exc:
+                raise PlaybookCompileError(str(exc)) from exc
+            if not contracts_raw:
+                raise PlaybookCompileError(f"analytic unit {uid} requires metric_contracts")
+        analytic_mode = analytic_mode_raw or (
+            "root_cause" if unit_kind_raw in {"root_cause", "root-cause"} else "scoreboard"
+        )
         units.append(
             CompiledFlowUnit(
                 id=uid,
@@ -392,6 +431,14 @@ def compile_playbook(
                     item.get("swarm_max_workers") or item.get("max_workers") or 8
                 ),
                 swarm_source_field=str(item.get("swarm_source_field") or "files"),
+                analytic_mode=analytic_mode if unit_kind == "analytic" else "",
+                metric_contracts=[dict(row) for row in contracts_raw],
+                observations_path=str(
+                    item.get("observations")
+                    or item.get("observations_path")
+                    or action_config.get("observations")
+                    or ""
+                ),
             )
         )
 
@@ -768,7 +815,9 @@ def execute_playbook_swarm_unit(
     """v1.8 SwarmManager step inside a compiled playbook."""
     from .swarm_manager import SwarmManager
 
-    prior_outputs = prior_outputs or []
+    from .tstack import resolve_prior_outputs
+
+    prior_outputs = resolve_prior_outputs(prior_outputs or [])
     # Prefer files list from prior unit outputs
     files: List[Any] = []
     for prev in reversed(prior_outputs):
@@ -821,6 +870,58 @@ def execute_playbook_swarm_unit(
     }
 
 
+def execute_playbook_analytic_unit(
+    system: Any,
+    agent: Agent,
+    unit: CompiledFlowUnit,
+    *,
+    workload: str,
+) -> Dict[str, Any]:
+    """Deterministic /analytic-ai scoreboard or root-cause step. No fabricated numbers."""
+    from .analytic_ai import MetricContractError, execute_analytic_unit
+    from .tstack import run_artifact_dir
+
+    observations = unit.observations_path or unit.action_config.get("observations") or ""
+    if not observations:
+        return {
+            "unit_id": unit.id,
+            "agent": agent.name,
+            "ok": False,
+            "error": "analytic unit requires observations path",
+            "unit_kind": "analytic",
+        }
+    run_id = str(getattr(getattr(system, "compiled_playbook", None), "playbook_id", "") or "run")
+    dest = run_artifact_dir(run_id=run_id)
+    simulated = (os.environ.get("FCC_LLM_PROVIDER") or "mock").strip().lower() in {
+        "",
+        "mock",
+        "none",
+        "offline",
+    }
+    try:
+        result = execute_analytic_unit(
+            mode=unit.analytic_mode or "scoreboard",
+            contracts=unit.metric_contracts,
+            observations=observations,
+            out_dir=dest,
+            simulated=simulated,
+        )
+    except (MetricContractError, OSError, ValueError) as exc:
+        return {
+            "unit_id": unit.id,
+            "agent": agent.name,
+            "ok": False,
+            "error": str(exc),
+            "unit_kind": "analytic",
+            "simulated": simulated,
+        }
+    result["unit_id"] = unit.id
+    result["agent"] = agent.name
+    result["role"] = unit.assigned_role
+    result["workload"] = workload
+    return result
+
+
 def execute_playbook_action_unit(
     agent: Agent,
     unit: CompiledFlowUnit,
@@ -832,7 +933,9 @@ def execute_playbook_action_unit(
     """v2.0 ActionUnit step — schema gate then external side-effect."""
     from .action_units import create_action_unit
 
-    prior_outputs = prior_outputs or []
+    from .tstack import resolve_prior_outputs
+
+    prior_outputs = resolve_prior_outputs(prior_outputs or [])
     if not unit.action_type:
         return {
             "unit_id": unit.id,
@@ -1026,6 +1129,13 @@ def run_compiled_playbook(
                 prior_outputs=results,
                 system=system,
             )
+        elif unit.unit_kind == "analytic":
+            unit_result = execute_playbook_analytic_unit(
+                system,
+                agent,
+                unit,
+                workload=workload,
+            )
         else:
             unit_result = execute_playbook_unit_live(
                 agent,
@@ -1034,6 +1144,15 @@ def run_compiled_playbook(
                 workload=workload,
                 client=getattr(system, "llm_client", None),
             )
+
+        from .tstack import offload_payload, run_artifact_dir
+
+        unit_result = offload_payload(
+            unit_result,
+            dest_dir=run_artifact_dir(run_id=str(pb.playbook_id or "run")),
+            unit_id=unit.id,
+            run_id=str(pb.playbook_id or "run"),
+        )
 
         # ST-04 mandatory rhythm gate
         if not unit_result.get("ok", False):

@@ -1,0 +1,40 @@
+# FlowChartCharter Charterfile — /analytic-ai scoreboard
+playbook_name: "Analytic Scoreboard"
+version: "1.0.0"
+global_cfo_ceiling: 2000
+
+roster_requisition:
+  - role: "Data_Sanitizer"
+    capabilities: ["json_parsing", "audit"]
+
+flow_units:
+  - id: "U1_Scoreboard"
+    description: "Validate metric contracts and emit a deterministic scoreboard."
+    assigned_role: "Data_Sanitizer"
+    expected_tokens: 200
+    expected_latency_ms: 100.0
+    unit_kind: analytic
+    analytic_mode: scoreboard
+    observations: examples/analytic/sample_observations.json
+    metric_contracts:
+      - id: signup_rate
+        baseline: "0.120"
+        target: "0.180"
+        unit: ratio
+        direction: higher_is_better
+        source: warehouse.signups
+        freshness: 7d
+      - id: p95_latency_ms
+        baseline: "420"
+        target: "300"
+        unit: ms
+        direction: lower_is_better
+        source: traces.p95
+        freshness: 2d
+      - id: refund_rate
+        baseline: "0.040"
+        target: "0.025"
+        unit: ratio
+        direction: lower_is_better
+        source: billing.refunds
+        freshness: 7d

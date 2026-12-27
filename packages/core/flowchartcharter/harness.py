@@ -45,6 +45,7 @@ class KillSwitch:
     state: KillState = KillState.ARMED
     reason: str = ""
     halt_count: int = 0
+    workspace_id: str = ""
 
     @property
     def armed(self) -> bool:
@@ -56,14 +57,14 @@ class KillSwitch:
         self.halt_count += 1
         from .kill_law import write_halt
 
-        write_halt(self.reason)
+        write_halt(self.reason, workspace_id=self.workspace_id or None)
 
     def arm(self) -> None:
         self.state = KillState.ARMED
         self.reason = ""
         from .kill_law import clear_halt
 
-        clear_halt()
+        clear_halt(workspace_id=self.workspace_id or None)
 
     def assert_armed(self) -> None:
         if not self.armed:
@@ -144,12 +145,23 @@ class HarnessKernel:
     tools: ToolPort = field(init=False)
     audits: List[Dict[str, Any]] = field(default_factory=list)
     persist: bool = False
+    workspace_id: str = ""
+    persist_dir_path: str = ""
 
     def __post_init__(self) -> None:
         self.tools = ToolPort(sandbox=self.sandbox, kill=self.kill)
-        from .kill_law import bind
+        from .kill_law import bind, resolve_workspace_id
 
-        bind(self.kill, self.sandbox, persist=self.persist)
+        wid = resolve_workspace_id(self.workspace_id or None)
+        self.workspace_id = wid
+        self.kill.workspace_id = wid
+        bind(
+            self.kill,
+            self.sandbox,
+            persist=self.persist,
+            workspace_id=wid,
+            persist_dir_path=self.persist_dir_path or None,
+        )
         if self.persist:
             self.notebook.enable_persist()
 

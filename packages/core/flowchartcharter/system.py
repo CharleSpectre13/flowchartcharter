@@ -89,7 +89,12 @@ class FlowChartCharterSystem:
         from .harness import HarnessKernel
 
         persist = os.environ.get("FCC_HARNESS_PERSIST", "1") != "0"
-        self.harness = HarnessKernel(persist=persist)
+        from .kill_law import set_workspace
+        from .tenant import resolve_tenant_id
+
+        tenant_hint = resolve_tenant_id(os.environ.get("FCC_TENANT_ID"))
+        self.workspace_id = set_workspace(os.environ.get("FCC_WORKSPACE") or tenant_hint)
+        self.harness = HarnessKernel(persist=persist, workspace_id=self.workspace_id)
         self.harness.retrieval.kg = self.knowledge
         self.roster: List[Agent] = [
             Agent(
